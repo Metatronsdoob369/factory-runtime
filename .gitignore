@@ -10,5 +10,6 @@ watchdog.pid
 
 # Dependencies & scratch artifacts
 node_modules/
+.vs/
 specs/tickets/**/scratch_diff.patch
 *.tmp
