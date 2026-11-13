@@ -1,0 +1,1 @@
+../../factory/skills/code-structure.md

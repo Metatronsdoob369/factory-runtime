@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(factory/locked_evals/**)",
+      "Write(factory/locked_evals/**)"
+    ]
+  },
+  "env": {
+    "FACTORY_ROOT": "/home/themachinist/factory_runtime"
+  }
+}

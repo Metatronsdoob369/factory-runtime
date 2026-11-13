@@ -1,0 +1,14 @@
+# Ephemeral worker checkouts & runtime state
+worktrees/
+watchdog.log
+watchdog.pid
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Dependencies & scratch artifacts
+node_modules/
+specs/tickets/**/scratch_diff.patch
+*.tmp
