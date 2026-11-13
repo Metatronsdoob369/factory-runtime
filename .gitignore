@@ -1,5 +1,6 @@
-# Ephemeral worker checkouts & runtime state
-worktrees/
+# Ephemeral worker checkouts & runtime state (keep empty dir for fresh clones)
+worktrees/*
+!worktrees/.gitkeep
 watchdog.log
 watchdog.pid
 
