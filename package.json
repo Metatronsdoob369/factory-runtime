@@ -5,7 +5,8 @@
   "description": "ICM Enterprise Agentic Software & Spatial-Media Factory",
   "scripts": {
     "audit": "tsx validate-deepseek-workflow.ts",
-    "validate": "tsx validate-deepseek-workflow.ts",
+    "validate": "tsx validate-pipeline.ts",
+    "validate:all": "tsx validate-deepseek-workflow.ts && tsx validate-pipeline.ts",
     "review-loop": "tsx .claude/scripts/review-loop.ts",
     "auto-loop": "tsx .claude/scripts/auto-loop.ts"
   },
