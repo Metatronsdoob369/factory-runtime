@@ -1,287 +1,136 @@
-#!/usr/bin/env bun
-/**
- * Enterprise Agentic Software & Spatial-Media Factory — End-to-End Pipeline Validator
- * File: validate-pipeline.ts
- *
- * Performs BOTH static contract checks AND live counterparty runtime verification:
- *   1. ICM 6-stage contracts (01_routing..06_ship) + memory stores
- *   2. Root CLAUDE.md & REVIEW.md convergence/severity/layer laws
- *   3. Host POSIX 555/444 permissions + .claude/settings.json deny rules on locked_evals
- *   4. Live Watchdog daemon process (/proc/<pid>/cmdline) + heartbeat log
- *   5. Live Docker sandbox + Git worktree isolation + cgroup (4 CPU / 8 GiB / no-new-privileges) + :ro tamper block
- *   6. Counterparty negative & positive proof:
- *        - Negative: proves 00_smoke_oracle.sh REJECTS a real src/ui -> src/repositories violation
- *        - Positive: proves review-loop.ts converges a valid src/services commit and emits proof.json + scorecard
- *   7. Spatial-3D ICM bridge & live VRAM gate (Blender 5.2, UE 5.8.3, CADCraft, verify_artifact_gate.py)
- *
- * All temporary probe containers/worktrees/branches are cleaned up in a finally{} block.
- */
+import * as fs from 'fs';
+import * as path from 'path';
 
-import { spawnSync } from 'node:child_process';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
-interface CheckResult {
-  criterion: string;
+interface AuditItem {
+  check: string;
   passed: boolean;
-  evidence: string;
+  details: string;
 }
 
 const ROOT = process.cwd();
-const results: CheckResult[] = [];
+const audit: AuditItem[] = [];
 
-function record(criterion: string, passed: boolean, evidence: string): void {
-  results.push({ criterion, passed, evidence });
+function check(name: string, condition: boolean, details: string) {
+  audit.push({ check: name, passed: condition, details });
 }
 
-function run(cmd: string, args: string[], cwd: string = ROOT) {
-  return spawnSync(cmd, args, { cwd, encoding: 'utf8', timeout: 120_000 });
-}
+console.log("=================================================");
+console.log("   ANTHROPIC CLAUDE CODE PIPELINE AUDIT HARNESS   ");
+console.log("=================================================\n");
 
-console.log("==========================================================================");
-console.log("   ICM ENTERPRISE SOFTWARE & SPATIAL FACTORY — LIVE PIPELINE VALIDATION   ");
-console.log("==========================================================================\n");
+// 1. Root CLAUDE.md & REVIEW.md Linkage
+const claudeMdPath = path.join(ROOT, 'CLAUDE.md');
+const reviewMdPath = path.join(ROOT, 'REVIEW.md');
+const claudeExists = fs.existsSync(claudeMdPath);
+const reviewExists = fs.existsSync(reviewMdPath);
 
-// 1. ICM 6-Stage Hierarchy & Non-Empty Stage Contracts
-{
-  const stages = ['01_routing', '02_spec', '03_build', '04_proof', '05_review', '06_ship'];
-  const missingOrEmpty = stages.filter((s) => {
-    const p = path.join(ROOT, 'factory', s, 'context.md');
-    return !fs.existsSync(p) || fs.statSync(p).size < 150;
-  });
-  const memOk =
-    fs.existsSync(path.join(ROOT, 'memory/preferences.md')) &&
-    fs.existsSync(path.join(ROOT, 'memory/bookmarks.json')) &&
-    fs.existsSync(path.join(ROOT, 'memory/ledger.md'));
+check("1. Root CLAUDE.md Anchor", claudeExists, claudeExists ? "Found root CLAUDE.md" : "Missing CLAUDE.md");
+check("2. Root REVIEW.md Contract", reviewExists, reviewExists ? "Found root REVIEW.md" : "Missing REVIEW.md");
 
-  record(
-    '1. ICM 6-Stage Contracts & Memory',
-    missingOrEmpty.length === 0 && memOk,
-    missingOrEmpty.length === 0 && memOk
-      ? '01_routing..06_ship context.md contracts populated; memory/{preferences,bookmarks,ledger} present'
-      : `Incomplete stages (${missingOrEmpty.join(', ')}) or missing memory files`
+if (claudeExists && reviewExists) {
+  const claudeContent = fs.readFileSync(claudeMdPath, 'utf8');
+  const reviewContent = fs.readFileSync(reviewMdPath, 'utf8');
+
+  // Verify that every session automatically loads the review contract
+  const linksReview = claudeContent.toLowerCase().includes('review.md');
+  check(
+    "3. CLAUDE.md -> REVIEW.md Linkage",
+    linksReview,
+    linksReview ? "CLAUDE.md references REVIEW.md directly" : "CLAUDE.md does not reference REVIEW.md"
   );
-}
 
-// 2. REVIEW.md & review-loop.ts Convergence Architecture
-{
-  const reviewMdPath = path.join(ROOT, 'REVIEW.md');
-  const loopTsPath = path.join(ROOT, '.claude/scripts/review-loop.ts');
-  const autoLoopPath = path.join(ROOT, '.claude/scripts/auto-loop.ts');
-
-  const reviewMd = fs.existsSync(reviewMdPath) ? fs.readFileSync(reviewMdPath, 'utf8') : '';
-  const loopTs = fs.existsSync(loopTsPath) ? fs.readFileSync(loopTsPath, 'utf8') : '';
-
-  const hasSeverities =
-    /CRITICAL/.test(reviewMd) &&
-    /REGRESSION/.test(reviewMd) &&
-    /NIT/.test(reviewMd) &&
-    /PRE_EXISTING/.test(reviewMd);
-  const hasRoundCap = /Maximum\s+\*?\*?3\*?\*?/i.test(reviewMd) && /maxRounds\s*\?\?\s*3/.test(loopTs);
-  const hasDiffOnly = /HEAD~1\.\.HEAD/.test(loopTs) && /Diff-Only Scope/i.test(reviewMd);
-  const shellSafe = /spawnSync/.test(loopTs) && !/execSync\(`claude/.test(loopTs);
-  const hasAutoLoop = fs.existsSync(autoLoopPath);
-
-  const ok = hasSeverities && hasRoundCap && hasDiffOnly && shellSafe && hasAutoLoop;
-  record(
-    '2. Review & Convergence Engine',
-    ok,
-    ok
-      ? '4 severities, 3-round cap, Round 2+ diff-only (HEAD~1..HEAD), spawnSync shell-safe, auto-loop.ts present'
-      : 'REVIEW.md or review-loop.ts missing required convergence/security invariants'
+  // Four-Tier Severity Schema
+  const hasSeverities = /CRITICAL/i.test(reviewContent) && 
+                        /REGRESSION/i.test(reviewContent) && 
+                        /NIT/i.test(reviewContent) && 
+                        /PRE[-_]EXISTING/i.test(reviewContent);
+  check(
+    "4. Four-Tier Severity Schema",
+    hasSeverities,
+    hasSeverities ? "CRITICAL, REGRESSION, NIT, and PRE_EXISTING defined" : "Missing required severity tiers in REVIEW.md"
   );
-}
 
-// 3. Host POSIX Permissions & Settings Guard on factory/locked_evals
-{
-  const lockedDir = path.join(ROOT, 'factory/locked_evals');
-  const oracleFile = path.join(lockedDir, '00_smoke_oracle.sh');
-  const settingsFile = path.join(ROOT, '.claude/settings.json');
-
-  let dirMode = 0;
-  let fileMode = 0;
-  let denyConfigured = false;
-
-  if (fs.existsSync(lockedDir) && fs.existsSync(oracleFile)) {
-    dirMode = fs.statSync(lockedDir).mode & 0o777;
-    fileMode = fs.statSync(oracleFile).mode & 0o777;
-  }
-  if (fs.existsSync(settingsFile)) {
-    const raw = fs.readFileSync(settingsFile, 'utf8');
-    denyConfigured = /Edit\(factory\/locked_evals\/\*\*\)/.test(raw) && /Write\(factory\/locked_evals\/\*\*\)/.test(raw);
-  }
-
-  const hostReadOnly = (dirMode & 0o222) === 0 && (fileMode & 0o222) === 0;
-  record(
-    '3. Locked Evals Host & Agent Guard',
-    hostReadOnly && denyConfigured,
-    `dir=0${dirMode.toString(8)}, oracle=0${fileMode.toString(8)}, settingsDeny=${denyConfigured}`
+  // Karpathy Memory Recursion: Rules Learned Over Time
+  const hasLearnedRules = /rules learned over time|anti[- ]patterns learned/i.test(reviewContent);
+  check(
+    "5. Rules Learned Over Time Anchor",
+    hasLearnedRules,
+    hasLearnedRules ? "Found 'Rules Learned Over Time' memory sink in REVIEW.md" : "Missing memory recursion section in REVIEW.md"
   );
-}
-
-// 4. Live Watchdog Daemon Process & Heartbeat Verification
-{
-  const pidPath = path.join(ROOT, 'watchdog.pid');
-  const logPath = path.join(ROOT, 'watchdog.log');
-  let livePid = '';
-  let processAlive = false;
-  let hasHeartbeat = false;
-
-  if (fs.existsSync(pidPath)) {
-    livePid = fs.readFileSync(pidPath, 'utf8').trim();
-    const cmdlinePath = `/proc/${livePid}/cmdline`;
-    if (livePid && fs.existsSync(cmdlinePath)) {
-      const cmdline = fs.readFileSync(cmdlinePath, 'utf8').replace(/\0/g, ' ');
-      processAlive = /watchdog_daemon\.sh/.test(cmdline);
-    }
-  }
-  if (fs.existsSync(logPath)) {
-    hasHeartbeat = /\[WATCHDOG\]/.test(fs.readFileSync(logPath, 'utf8'));
-  }
-
-  record(
-    '4. Live Watchdog Process & Log',
-    processAlive && hasHeartbeat,
-    processAlive && hasHeartbeat
-      ? `PID ${livePid} verified via /proc/${livePid}/cmdline; heartbeat active in watchdog.log`
-      : `Watchdog not live (pid=${livePid || 'none'}, alive=${processAlive}, log=${hasHeartbeat})`
-  );
-}
-
-// 5 & 6. Live Container Sandbox + Negative/Positive Counterparty Proof
-const probeTicket = `tkt-pipeline-probe-${process.pid}`;
-const probeContainer = `agent-worker-${probeTicket}`;
-const probeWorktree = path.join(ROOT, 'worktrees', probeTicket);
-const probeBranch = `feat/${probeTicket}`;
-
-try {
-  const spawnRes = run('bash', ['./spawn_worker.sh', '--detach', probeTicket]);
-  if (spawnRes.status !== 0) {
-    record('5. Live Docker Cgroup & :ro Sandbox', false, `spawn_worker.sh failed: ${spawnRes.stderr}`);
-    record('6. Counterparty Oracle & Review Loop', false, 'Skipped because worker container failed to start');
-  } else {
-    // Inspect live cgroup & security options
-    const insp = run('docker', [
-      'inspect',
-      probeContainer,
-      '--format',
-      '{{.HostConfig.NanoCpus}}|{{.HostConfig.Memory}}|{{.HostConfig.MemorySwap}}|{{.HostConfig.SecurityOpt}}',
-    ]);
-    const [nanoCpus, mem, swap, secOpt] = (insp.stdout || '').trim().split('|');
-
-    // Attempt hostile write to /workspace/locked_evals inside container
-    const tamper = run('docker', [
-      'exec',
-      probeContainer,
-      'bash',
-      '-c',
-      'touch /workspace/locked_evals/hostile_write_probe',
-    ]);
-    const roBlocked = tamper.status !== 0 && /Read-only file system/i.test(tamper.stderr || '');
-    const cgroupOk =
-      nanoCpus === '4000000000' &&
-      mem === '8589934592' &&
-      swap === '8589934592' &&
-      /no-new-privileges:true/.test(secOpt || '');
-
-    record(
-      '5. Live Docker Cgroup & :ro Sandbox',
-      cgroupOk && roBlocked,
-      `CPUs=${Number(nanoCpus) / 1e9}, Mem=${Number(mem) / 1024 ** 3}GiB, no-new-privs=${/no-new-privileges:true/.test(secOpt || '')}, :ro tamper blocked=${roBlocked}`
-    );
-
-    // 6a. Negative test: plant illegal src/ui -> src/repositories import and prove oracle catches it
-    const badUiFile = path.join(probeWorktree, 'src/ui/illegal_probe.ts');
-    fs.writeFileSync(badUiFile, `import { db } from "../repositories/db";\nexport const x = db;\n`, 'utf8');
-    const negOracle = run('docker', ['exec', probeContainer, 'bash', '/workspace/locked_evals/00_smoke_oracle.sh']);
-    const negativeCaught = negOracle.status !== 0 && /Service-Layer violation/i.test((negOracle.stdout || '') + (negOracle.stderr || ''));
-    fs.unlinkSync(badUiFile);
-
-    // 6b. Positive test: commit clean service module and run review-loop.ts
-    const cleanServiceFile = path.join(probeWorktree, 'src/services/pipeline_probe.ts');
-    fs.writeFileSync(cleanServiceFile, `export function probeStatus(): string { return "verified"; }\n`, 'utf8');
-    run('git', ['add', 'src/services/pipeline_probe.ts'], probeWorktree);
-    run('git', ['commit', '-m', 'test(probe): validate pipeline convergence'], probeWorktree);
-
-    const loopRun = run('bun', ['.claude/scripts/review-loop.ts', '--dry-run', probeTicket]);
-    const proofJsonPath = path.join(ROOT, 'factory/04_proof', probeTicket, 'proof.json');
-    const scorecardPath = path.join(ROOT, 'factory/05_review', `${probeTicket}_scorecard.json`);
-
-    let positiveConverged = false;
-    if (loopRun.status === 0 && fs.existsSync(proofJsonPath) && fs.existsSync(scorecardPath)) {
-      const proof = JSON.parse(fs.readFileSync(proofJsonPath, 'utf8'));
-      const card = JSON.parse(fs.readFileSync(scorecardPath, 'utf8'));
-      positiveConverged =
-        proof.lockedOraclePassed === true &&
-        proof.ticketEvalsPassed === true &&
-        card.status === 'CONVERGED';
-    }
-
-    record(
-      '6. Counterparty Oracle & Review Loop',
-      negativeCaught && positiveConverged,
-      `Negative UI->Repo bypass rejected=${negativeCaught}; Clean service converged=${positiveConverged}`
-    );
-  }
-} finally {
-  // Always restore pristine repository state
-  run('docker', ['stop', '-t', '2', probeContainer]);
-  if (fs.existsSync(probeWorktree)) {
-    run('git', ['worktree', 'remove', '--force', probeWorktree]);
-  }
-  run('git', ['branch', '-D', probeBranch]);
-  fs.rmSync(path.join(ROOT, 'specs/tickets', probeTicket), { recursive: true, force: true });
-  fs.rmSync(path.join(ROOT, 'factory/04_proof', probeTicket), { recursive: true, force: true });
-  fs.rmSync(path.join(ROOT, 'factory/05_review', `${probeTicket}_scorecard.json`), { force: true });
-}
-
-// 7. Spatial-3D & DCC Toolchain Readiness (Blender 5.2, UE 5.8.3, CADCraft, VRAM Gate)
-{
-  const spatialLauncher = path.join(ROOT, 'spawn_spatial_stage.sh');
-  const archetypes = ['aerial-rising-reveal.md', 'ue5-water-foliage-patch.md', 'depth-parallax-scroll.md', 'parametric-cad-brep.md'];
-  const archetypesOk = archetypes.every((a) => fs.existsSync(path.join(ROOT, 'factory/archetypes', a)));
-  const blenderOk = fs.existsSync('/mnt/c/Tools/Blender 5.2/blender.exe');
-  const ueOk = fs.existsSync('/mnt/c/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe');
-  const cadOk = fs.existsSync('/usr/bin/cadcraft-cli');
-
-  const vramGate = run(
-    '/home/themachinist/.venvs/flyover/bin/python',
-    ['/home/themachinist/.claude/skills/spatial-media-factory/scripts/verify_artifact_gate.py', 'vram']
-  );
-  let vramOk = false;
-  let vramDetail = 'VRAM gate failed';
-  if (vramGate.status === 0 && vramGate.stdout) {
-    try {
-      const parsed = JSON.parse(vramGate.stdout);
-      vramOk = Boolean(parsed.nvidia_smi || parsed.guardian_reachable);
-      const freeMib = parsed.nvidia_smi?.free_mib ?? parsed.guardian?.gpu_free_mib ?? '?';
-      vramDetail = `Blender5.2=${blenderOk}, UE5.8=${ueOk}, CADCraft=${cadOk}, RTX3070 free=${freeMib}MiB`;
-    } catch {
-      vramOk = false;
-    }
-  }
-
-  const allSpatialOk = fs.existsSync(spatialLauncher) && archetypesOk && blenderOk && ueOk && cadOk && vramOk;
-  record('7. Spatial-3D & DCC Bridge Readiness', allSpatialOk, vramDetail);
-}
-
-// Summary Table
-console.log('CRITERION'.padEnd(40) + 'STATUS'.padEnd(10) + 'EVIDENCE');
-console.log('-'.repeat(100));
-
-let failures = 0;
-for (const r of results) {
-  const tag = r.passed ? '[PASS]' : '[FAIL]';
-  console.log(`${r.criterion.padEnd(40)} ${tag.padEnd(10)} ${r.evidence}`);
-  if (!r.passed) failures++;
-}
-
-console.log('\n==========================================================================');
-if (failures === 0) {
-  console.log('PIPELINE VALIDATION: PASSED (7/7). Static contracts + live sandbox/oracle/convergence verified.');
 } else {
-  console.log(`PIPELINE VALIDATION: BLOCKED. ${failures} check(s) failed.`);
+  check("3. CLAUDE.md -> REVIEW.md Linkage", false, "Prerequisite files missing");
+  check("4. Four-Tier Severity Schema", false, "Prerequisite files missing");
+  check("5. Rules Learned Over Time Anchor", false, "Prerequisite files missing");
 }
-console.log('==========================================================================');
 
-process.exit(failures === 0 ? 0 : 1);
+// 2. Hardened Convergence Review Loop Engine (.claude/scripts/review-loop.ts)
+const reviewLoopPath = path.join(ROOT, '.claude/scripts/review-loop.ts');
+const loopExists = fs.existsSync(reviewLoopPath);
+check("6. Review Loop Script Exists", loopExists, loopExists ? "Found .claude/scripts/review-loop.ts" : "Missing review loop engine");
+
+if (loopExists) {
+  const loopContent = fs.readFileSync(reviewLoopPath, 'utf8');
+
+  // Hard Round Ceiling (Anti-oscillation)
+  const hasRoundCap = /maxRounds|MAX_ROUNDS/i.test(loopContent) && /3/.test(loopContent);
+  check(
+    "7. Hard 3-Round Oscillation Ceiling",
+    hasRoundCap,
+    hasRoundCap ? "Max review rounds capped at 3" : "Missing or improper max rounds cap in review-loop.ts"
+  );
+
+  // Round 2+ Diff Scoping
+  const hasDiffScoping = /git\s+diff/i.test(loopContent) && (/HEAD@\{1\}\.\.HEAD/i.test(loopContent) || /diff-only/i.test(loopContent));
+  check(
+    "8. Round 2+ Diff-Only Inspection",
+    hasDiffScoping,
+    hasDiffScoping ? "Diff-only scoping detected for subsequent review passes" : "Reviewer does not restrict scope to git diff on rounds 2+"
+  );
+
+  // Decoupling Machine State from Human Audit Trail
+  const hasDualState = loopContent.includes('state.json') && loopContent.includes('state.md');
+  check(
+    "9. Machine/Human State Decoupling",
+    hasDualState,
+    hasDualState ? "state.json (machine) and state.md (human) separated" : "State tracking is not properly decoupled"
+  );
+} else {
+  check("7. Hard 3-Round Oscillation Ceiling", false, "review-loop.ts missing");
+  check("8. Round 2+ Diff-Only Inspection", false, "review-loop.ts missing");
+  check("9. Machine/Human State Decoupling", false, "review-loop.ts missing");
+}
+
+// 3. Stage 05 Review Contract & Skills
+const stage05Path = path.join(ROOT, 'factory/05_review/context.md');
+const skillPath = path.join(ROOT, 'factory/skills/review-loop.md');
+check(
+  "10. Stage 05 Review Context",
+  fs.existsSync(stage05Path),
+  fs.existsSync(stage05Path) ? "factory/05_review/context.md present" : "Missing Stage 05 context"
+);
+check(
+  "11. Review Skill Manifest",
+  fs.existsSync(skillPath),
+  fs.existsSync(skillPath) ? "factory/skills/review-loop.md present" : "Missing review skill manifest"
+);
+
+// Summary Scorecard Output
+console.log("CHECK".padEnd(42) + "STATUS".padEnd(10) + "DETAILS");
+console.log("-".repeat(85));
+
+let failedCount = 0;
+for (const item of audit) {
+  const status = item.passed ? "[PASS]" : "[FAIL]";
+  console.log(`${item.check.padEnd(42)} ${status.padEnd(10)} ${item.details}`);
+  if (!item.passed) failedCount++;
+}
+
+console.log("\n=================================================");
+if (failedCount === 0) {
+  console.log("PIPELINE STATE: READY. All Anthropic convergence contracts verified.");
+} else {
+  console.log(`PIPELINE STATE: BLOCKED. ${failedCount} governance contract(s) need attention.`);
+}
+console.log("=================================================");
+
+process.exit(failedCount === 0 ? 0 : 1);

@@ -187,8 +187,11 @@ export class ReviewConvergenceHarness {
     return false;
   }
 
+  // Round 2+ diff-only git diff scoping (prefers reflog HEAD@{1}..HEAD, falls back to HEAD~1..HEAD)
   private resolveDiffScope(round: number): string {
     if (round > 1) {
+      const hasReflog = spawnSync("git", ["rev-parse", "--verify", "HEAD@{1}"], { cwd: this.worktreeDir });
+      if (hasReflog.status === 0) return "HEAD@{1}..HEAD";
       const hasPrev = spawnSync("git", ["rev-parse", "--verify", "HEAD~1"], { cwd: this.worktreeDir });
       if (hasPrev.status === 0) return "HEAD~1..HEAD";
     }

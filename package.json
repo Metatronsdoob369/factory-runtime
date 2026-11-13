@@ -6,7 +6,8 @@
   "scripts": {
     "audit": "tsx validate-deepseek-workflow.ts",
     "validate": "tsx validate-pipeline.ts",
-    "validate:all": "tsx validate-deepseek-workflow.ts && tsx validate-pipeline.ts",
+    "validate:live": "tsx validate-live-runtime.ts",
+    "validate:all": "tsx validate-deepseek-workflow.ts && tsx validate-pipeline.ts && tsx validate-live-runtime.ts",
     "review-loop": "tsx .claude/scripts/review-loop.ts",
     "auto-loop": "tsx .claude/scripts/auto-loop.ts"
   },
