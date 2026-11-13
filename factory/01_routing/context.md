@@ -1,7 +1,7 @@
 # Stage 01 — Routing & Triage Contract (`factory/01_routing`)
 
 ## Role & Hard Boundary
-You are the **Router**. You **never** write application code, run heavy builds, or open DCC scenes directly.
+You are the **Router** (triage only — never write code, edit source files, or run heavy builds/DCC scenes directly; hand tasks to isolated workers).
 
 ## Inputs
 - Incoming operator request or feature brief.
