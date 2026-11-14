@@ -1,0 +1,28 @@
+# ticket_evals (2026-11-14T18:01:05.349Z)
+Exit: 0
+
+## STDOUT
+[TKT-001] Check 1: unit tests
+bun test v1.4.2 (744846f84)
+[TKT-001] Check 2: health CLI JSON
+{"status":"healthy","uptimeSec":0.00400761,"memoryUsageMb":14.53515625,"timestampIso":"2026-11-14T18:01:05.291Z","circuitOpen":false}
+[TKT-001] Check 2b: forced-degraded CLI exits 1
+[TKT-001] Check 3: scope boundary
+[TKT-001] Check 4: locked oracle
+[ORACLE] Verifying workspace structure and Service-Layer boundaries...
+[ORACLE PASS] Baseline structural and boundary assertions green.
+[TKT-001] All eval.md checks passed.
+
+## STDERR
+
+tests/unit/health.test.ts:
+(pass) getSystemHealth > returns all HealthReport keys with correct types [1.42ms]
+(pass) getSystemHealth > uptimeSec >= 0 and timestampIso is ISO-8601 [0.28ms]
+(pass) exitCodeForReport > returns 0 for healthy with circuitOpen false [0.07ms]
+(pass) exitCodeForReport > returns 1 for degraded [0.04ms]
+(pass) exitCodeForReport > returns 1 when circuitOpen is true [0.03ms]
+
+ 5 pass
+ 0 fail
+Ran 5 tests across 1 file. [23.00ms]
+

@@ -30,3 +30,4 @@ Automated convergence alone (`Tier 1`) cannot auto-merge changes touching:
 - Rule 2026-11-12: Never interpolate raw `git diff` strings inside shell command strings; pass diffs via files or `spawnSync` stdin/argument arrays to prevent shell metacharacter breakage.
 - Rule 2026-11-12: Separate machine-parsed convergence state (`state.json`) from human-readable status summaries (`state.md`).
 - Rule 2026-11-12: For Blender, GLB, STL, and MP4 deliverables, an exit code of 0 from a build script is insufficient—require a fresh-process `verify_artifact_gate.py` JSON receipt with `passed: true`.
+- Rule 2026-11-14 (Exit Code Integrity) — CLI/health probes MUST exit 1 when status !== 'healthy' or circuitOpen; hardcoding process.exit(0) on degraded is [BLOCKING: CRITICAL BUG].

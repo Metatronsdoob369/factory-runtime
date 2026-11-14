@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Reject feat/* → main unless scripts/ship-ticket.sh set FACTORY_SHIP_OK=<ID>.
+set -euo pipefail
+
+branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+if [[ "${branch}" != "main" ]]; then
+  exit 0
+fi
+
+git_dir="$(git rev-parse --git-path MERGE_HEAD 2>/dev/null || true)"
+if [[ -z "${git_dir}" || ! -f "${git_dir}" ]]; then
+  exit 0
+fi
+
+merge_name="$(git name-rev --name-only --no-undefined MERGE_HEAD 2>/dev/null || true)"
+if [[ -z "${merge_name}" || "${merge_name}" != *feat/* ]]; then
+  exit 0
+fi
+
+ticket="${merge_name#*feat/}"
+ticket="${ticket%%^*}"
+ticket="${ticket%%~*}"
+ticket="${ticket%%/*}"
+
+ok="${FACTORY_SHIP_OK:-}"
+stamp="$(git rev-parse --git-path factory_ship_ok)"
+if [[ -z "${ok}" && -f "${stamp}" ]]; then
+  ok="$(tr -d '[:space:]' < "${stamp}")"
+fi
+
+if [[ "${ok}" != "${ticket}" ]]; then
+  echo "Fatal: refusing merge of feat/${ticket} into main. Use scripts/ship-ticket.sh (FACTORY_SHIP_OK=${ticket})." >&2
+  exit 1
+fi
+
+exit 0

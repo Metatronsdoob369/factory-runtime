@@ -10,6 +10,7 @@ Compile a routed brief (`factory/01_routing/BRIEF_<TKT_ID>.md`) into an unambigu
    - Numbered, binary pass/fail assertions.
    - For `software`: unit/integration assertions, Service-Layer check (`00_smoke_oracle.sh`), and UI screenshot/latency targets if UI-facing.
    - For `spatial-3d`: progressive visual/geometry gates (`verify_artifact_gate.py` subcommands for `vram`, `glb`, `stl`, `blend`, `media`), exact resolution/fps/frame counts, and silhouette/scale tolerances.
+   - Any CLI in scope must specify a healthy exit `0` and a failure-state exit `> 0`.
 3. **`run_evals.sh` (Executable Ticket Gate)**:
    - Deterministic `set -euo pipefail` script invoked by `review-loop.ts` during `04_proof`. Must always execute `/workspace/locked_evals/00_smoke_oracle.sh` (or host `factory/locked_evals/00_smoke_oracle.sh`) plus ticket-specific checks.
 4. *(Optional)* **`mockup.html`**: Static visual target when building or redesigning UI.

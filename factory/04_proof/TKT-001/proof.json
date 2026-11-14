@@ -1,0 +1,11 @@
+{
+  "ticketId": "TKT-001",
+  "timestamp": "2026-11-14T18:01:05.360Z",
+  "worktree": "/home/themachinist/factory_runtime/worktrees/TKT-001",
+  "branch": "feat/TKT-001",
+  "headCommit": "33995ee86de811ec7d5fdc8dc5763760d17851f4",
+  "diffScope": "main...HEAD",
+  "lockedOraclePassed": true,
+  "ticketEvalsPassed": true,
+  "reviewLoop": "CONVERGED"
+}

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Server-side: reject main updates that merge feat/* without FACTORY_SHIP_OK / stamp.
+set -euo pipefail
+
+refname="${1:-}"
+oldrev="${2:-}"
+newrev="${3:-}"
+
+if [[ "${refname}" != "refs/heads/main" ]]; then
+  exit 0
+fi
+if [[ -z "${newrev}" || "${newrev}" == "0000000000000000000000000000000000000000" ]]; then
+  exit 0
+fi
+
+ok="${FACTORY_SHIP_OK:-}"
+stamp="$(git rev-parse --git-path factory_ship_ok 2>/dev/null || true)"
+if [[ -z "${ok}" && -n "${stamp}" && -f "${stamp}" ]]; then
+  ok="$(tr -d '[:space:]' < "${stamp}")"
+fi
+
+range="${oldrev}..${newrev}"
+if [[ -z "${oldrev}" || "${oldrev}" == "0000000000000000000000000000000000000000" ]]; then
+  range="${newrev}"
+fi
+
+while read -r commit; do
+  [ -z "${commit}" ] && continue
+  parents="$(git rev-list --parents -n 1 "${commit}")"
+  set -- ${parents}
+  if [[ $# -lt 3 ]]; then
+    continue
+  fi
+  names="$(git name-rev --name-only --no-undefined "${commit}^2" 2>/dev/null || true)"
+  if [[ "${names}" == *feat/* ]]; then
+    ticket="${names#*feat/}"
+    ticket="${ticket%%^*}"
+    ticket="${ticket%%~*}"
+    ticket="${ticket%%/*}"
+    if [[ "${ok}" != "${ticket}" ]]; then
+      echo "Fatal: update hook refusing feat/${ticket} merge into main without scripts/ship-ticket.sh." >&2
+      exit 1
+    fi
+  fi
+done < <(git rev-list ${range} 2>/dev/null || true)
+
+exit 0

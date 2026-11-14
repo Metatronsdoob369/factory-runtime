@@ -1,0 +1,9 @@
+# locked_oracle (2026-11-14T18:01:05.257Z)
+Exit: 0
+
+## STDOUT
+[ORACLE] Verifying workspace structure and Service-Layer boundaries...
+[ORACLE PASS] Baseline structural and boundary assertions green.
+
+## STDERR
+
