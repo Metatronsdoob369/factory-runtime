@@ -26,3 +26,7 @@ export function getSystemHealth(): HealthReport {
     circuitOpen: status === "degraded",
   };
 }
+
+export function exitCodeForReport(report: HealthReport): number {
+  return report.status !== "healthy" || report.circuitOpen ? 1 : 0;
+}
