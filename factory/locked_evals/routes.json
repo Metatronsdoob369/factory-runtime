@@ -11,7 +11,7 @@
       "track": "spatial-3d",
       "stage": "02_still_or_mesh",
       "kind": "mesh",
-      "command": "verify_artifact_gate.py glb <mesh.glb>"
+      "command": "verify_artifact_gate.py mesh <mesh.glb> --brief 01_brief/stage-contract.json (limits: mesh_gate_limits.json)"
     },
     "ue.import-units": {
       "track": "spatial-3d",

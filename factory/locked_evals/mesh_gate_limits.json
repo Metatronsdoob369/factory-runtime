@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "weld_tolerance_m": 0.00001,
+  "zero_area_m2": 1e-12,
+  "scale_tolerance_pct": 25,
+  "max_file_mb": 250,
+  "unit_tag_keys": ["sparc3dPhysicalUnits", "physicalUnits"],
+  "profiles": {
+    "hero-render": {
+      "max_triangles": 2000000,
+      "max_zero_area_pct": 0.1,
+      "max_nonmanifold_edge_pct": 0.1,
+      "max_flipped_edge_pct": 0.1,
+      "min_largest_piece_pct": 98,
+      "floater_piece_pct": 0.5,
+      "max_floater_total_pct": 2,
+      "texture_min_px": 1024,
+      "texture_max_px": 8192,
+      "warn_materials_over": 64,
+      "warn_unlit": true
+    },
+    "hero-realtime": {
+      "max_triangles": 500000,
+      "max_zero_area_pct": 0.1,
+      "max_nonmanifold_edge_pct": 0.1,
+      "max_flipped_edge_pct": 0.1,
+      "min_largest_piece_pct": 98,
+      "floater_piece_pct": 0.5,
+      "max_floater_total_pct": 2,
+      "texture_min_px": 1024,
+      "texture_max_px": 8192,
+      "warn_materials_over": 64,
+      "warn_unlit": true
+    },
+    "environment": {
+      "max_triangles": 1500000,
+      "max_zero_area_pct": 0.1,
+      "max_nonmanifold_edge_pct": 0.1,
+      "max_flipped_edge_pct": 0.1,
+      "min_largest_piece_pct": null,
+      "floater_piece_pct": null,
+      "max_floater_total_pct": null,
+      "texture_min_px": 1024,
+      "texture_max_px": 8192,
+      "warn_materials_over": 256,
+      "warn_unlit": false
+    }
+  }
+}
