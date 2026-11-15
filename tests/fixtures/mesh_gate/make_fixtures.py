@@ -47,7 +47,10 @@ def box(extents=(1.0, 0.5, 0.25), offset=(0.0, 0.0, 0.0)) -> trimesh.Trimesh:
 def fin_box() -> trimesh.Trimesh:
     base = box()
     a, b = base.edges_unique[0]
-    tip = (base.vertices[a] + base.vertices[b]) / 2 + np.array([0.0, 0.0, 0.6])
+    d = (base.vertices[b] - base.vertices[a]) / np.linalg.norm(base.vertices[b] - base.vertices[a])
+    up = np.array([0.0, 0.0, 1.0]) if abs(d[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    perp = up - d * np.dot(up, d)
+    tip = (base.vertices[a] + base.vertices[b]) / 2 + 0.2 * perp / np.linalg.norm(perp)
     vertices = np.vstack([base.vertices, tip])
     faces = np.vstack([base.faces, [a, b, len(base.vertices)]])
     return trimesh.Trimesh(vertices=vertices, faces=faces, process=False)

@@ -144,6 +144,28 @@ describe("mesh gate", { skip: !available && "spatial gate not installed", timeou
     assert.ok(checks(report.reasons).includes("nonmanifold_edges"));
   });
 
+  it("lets environments through with small tiles and seam edges, reported as warnings", () => {
+    const fin = runMesh([f("fin.glb"), "--profile", "environment", "--expected-size-m", "1.0", ...base]).report;
+    assert.equal(fin.verdict, "PASS", JSON.stringify(fin.reasons));
+    assert.ok(checks(fin.warnings).includes("nonmanifold_edges"));
+
+    const small = runMesh([f("small_texture.glb"), "--profile", "environment", "--expected-size-m", "1.0", ...base]).report;
+    assert.equal(small.verdict, "PASS", JSON.stringify(small.reasons));
+  });
+
+  it("refuses a limits file that downgrades UVs or textures to warnings", () => {
+    const limits = JSON.parse(fs.readFileSync(LIMITS, "utf8")) as {
+      profiles: Record<string, { warn_only?: string[] }>;
+    };
+    limits.profiles.environment.warn_only = ["nonmanifold_edges", "uv_coverage"];
+    const tampered = f("tampered_limits.json");
+    fs.writeFileSync(tampered, JSON.stringify(limits));
+    const { status, report } = runMesh([f("good.glb"), "--profile", "environment", "--limits", tampered, "--skip-reopen"]);
+    assert.equal(status, 2);
+    assert.equal(report.verdict, "ERROR");
+    assert.match(report.error ?? "", /uv_coverage/);
+  });
+
   it("hands print-solid to the STL solid check", () => {
     const { status, report } = runMesh([f("solid.stl"), "--profile", "print-solid", ...base]);
     assert.equal(status, 0);

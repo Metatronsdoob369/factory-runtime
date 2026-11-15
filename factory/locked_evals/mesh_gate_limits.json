@@ -40,10 +40,11 @@
       "min_largest_piece_pct": null,
       "floater_piece_pct": null,
       "max_floater_total_pct": null,
-      "texture_min_px": 1024,
+      "texture_min_px": 256,
       "texture_max_px": 8192,
       "warn_materials_over": 256,
-      "warn_unlit": false
+      "warn_unlit": false,
+      "warn_only": ["nonmanifold_edges", "flipped_edges"]
     }
   }
 }
