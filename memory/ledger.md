@@ -3,3 +3,4 @@
 | Date | Ticket / Source | Category | Summary & Evidence Path |
 | :--- | :--- | :--- | :--- |
 | 2026-11-12 | `BOOTSTRAP` | `SUBSTRATE` | Initialized ICM 6-stage hierarchy, `locked_evals` (`555`/`444`), `spawn_worker.sh`, and `watchdog_daemon.sh` on `/dev/sdc` ext4. |
+| 2026-11-14 | `TKT-001` | `SHIPPED` | Merged feat/TKT-001 into main [verified]; receipt factory/06_ship/TKT-001_shipped.md |
