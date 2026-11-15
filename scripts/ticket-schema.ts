@@ -257,7 +257,19 @@ export function upsertBoardReadyRow(
   const runs = extras?.runs ?? "standalone";
   const dependencies = extras?.dependencies ?? "None";
   const feature = contract.objective.replace(/\s+/g, " ").slice(0, 80);
-  const newRow = `| ${contract.ticket_id} | ${feature} | ready | ${mode} | ${runs} | ${dependencies} |`;
+  const cellFor = (column: string): string => {
+    const name = column.toLowerCase();
+    if (name.includes("ticket")) return contract.ticket_id;
+    if (name.includes("track")) return contract.track;
+    if (name.includes("priority") || name.includes("risk")) return contract.risk_tier;
+    if (name.includes("feature") || name.includes("component")) return feature;
+    if (name.includes("status")) return "ready";
+    if (name.includes("mode")) return mode;
+    if (name.includes("runs")) return runs;
+    if (name.includes("depend")) return dependencies;
+    return "";
+  };
+  const rowFor = (columns: string[]): string => `| ${columns.map(cellFor).join(" | ")} |`;
 
   const lines = boardText.split(/\r?\n/);
   let headerIdx = -1;
@@ -273,45 +285,32 @@ export function upsertBoardReadyRow(
     }
   }
 
-  const header =
-    "| Ticket ID | Feature / Component | Status | Mode | Runs | Dependencies |";
-  const sep = "| :--- | :--- | :--- | :--- | :--- | :--- |";
-
   if (headerIdx === -1) {
-    const body = boardText.trimEnd();
-    return `${body}\n\n${header}\n${sep}\n${newRow}\n`;
+    const columns = ["Ticket ID", "Feature / Component", "Status", "Mode", "Runs", "Dependencies"];
+    const header = `| ${columns.join(" | ")} |`;
+    const sep = `| ${columns.map(() => ":---").join(" | ")} |`;
+    return `${boardText.trimEnd()}\n\n${header}\n${sep}\n${rowFor(columns)}\n`;
   }
 
-  const out: string[] = [];
-  let replaced = false;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (i === headerIdx) {
-      out.push(header);
-      continue;
-    }
-    if (i === sepIdx) {
-      out.push(sep);
-      continue;
-    }
-    if (headerIdx !== -1 && i > (sepIdx === -1 ? headerIdx : sepIdx) && lines[i].trim().startsWith("|")) {
-      const cells = splitRow(lines[i]);
-      const rowId = (cells[0] ?? "").replace(/\*\*/g, "");
-      if (rowId === contract.ticket_id) {
-        out.push(newRow);
-        replaced = true;
-        continue;
-      }
-    }
-    out.push(lines[i]);
-  }
-  if (!replaced) {
-    if (out.length > 0 && out[out.length - 1] !== "") {
-      out.push(newRow);
-    } else {
-      out.splice(out.length, 0, newRow);
+  // The board's own header decides the row's columns; rewriting it would misalign existing rows.
+  const newRow = rowFor(splitRow(lines[headerIdx]));
+  const bodyStart = (sepIdx === -1 ? headerIdx : sepIdx) + 1;
+  for (let i = bodyStart; i < lines.length; i += 1) {
+    if (!lines[i].trim().startsWith("|")) continue;
+    const rowId = (splitRow(lines[i])[0] ?? "").replace(/\*\*/g, "");
+    if (rowId === contract.ticket_id) {
+      lines[i] = newRow;
+      return `${lines.join("\n").trimEnd()}\n`;
     }
   }
-  return `${out.join("\n").trimEnd()}\n`;
+
+  // Insert under the last contiguous table row; a blank line before the row would split the table.
+  let lastRowIdx = bodyStart - 1;
+  while (lastRowIdx + 1 < lines.length && lines[lastRowIdx + 1].trim().startsWith("|")) {
+    lastRowIdx += 1;
+  }
+  lines.splice(lastRowIdx + 1, 0, newRow);
+  return `${lines.join("\n").trimEnd()}\n`;
 }
 
 export function boardRowForTicket(boardText: string, ticketId: string): BoardRow | undefined {

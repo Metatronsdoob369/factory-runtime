@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { assertFactoryRoot } from './scripts/lib/factory-root.ts';
+import { parseBoardTable, upsertBoardReadyRow, type TicketContract } from './scripts/ticket-schema.ts';
 
 interface AuditItem {
   check: string;
@@ -205,6 +206,43 @@ check(
   rootPin
     ? "factory-root.sh + spawn_worker abort /Users/joewales/Factory_runtime"
     : "FACTORY_ROOT pin missing"
+);
+
+const boardFixture = [
+  "# Factory Kanban Board",
+  "",
+  "| Ticket ID | Track | Priority | Feature / Component | Status | Mode | Runs | Dependencies |",
+  "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+  "| TKT-A | software | low | Canary | done | solo | standalone | None |",
+  "",
+].join("\n");
+const fixtureContract: TicketContract = {
+  ticket_id: "TKT-B",
+  track: "software",
+  risk_tier: "medium",
+  status: "specified",
+  in_scope: ["src/x.ts"],
+  non_goals: ["factory/locked_evals"],
+  objective: "Fixture objective",
+};
+const promoted = upsertBoardReadyRow(boardFixture, fixtureContract);
+const promotedLines = promoted.split("\n");
+const fixtureLines = boardFixture.split("\n");
+const promotedRows = parseBoardTable(promoted);
+const promoterKeepsColumns =
+  promotedLines[2] === fixtureLines[2] &&
+  promotedLines[4] === fixtureLines[4] &&
+  promotedLines[5] === "| TKT-B | software | medium | Fixture objective | ready | solo | standalone | None |" &&
+  promotedRows.length === 2 &&
+  promotedRows[0].status === "done" &&
+  promotedRows[0].mode === "solo" &&
+  upsertBoardReadyRow(promoted, fixtureContract) === promoted;
+check(
+  "17. Promoter keeps board columns",
+  promoterKeepsColumns,
+  promoterKeepsColumns
+    ? "upsertBoardReadyRow follows the board's header, appends inside the table, is idempotent"
+    : "upsertBoardReadyRow rewrote the header, split the table, or misaligned existing rows"
 );
 
 // Summary Scorecard Output
