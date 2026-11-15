@@ -14,6 +14,8 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { assertFactoryRoot } from "../../scripts/lib/factory-root.ts";
+import { isExecutableFile } from "../../scripts/ticket-schema.ts";
 
 export type Severity = "CRITICAL" | "REGRESSION" | "NIT" | "PRE_EXISTING";
 
@@ -44,7 +46,9 @@ export interface LoopState {
   history: RoundRecord[];
 }
 
-const FACTORY_ROOT = process.env.FACTORY_ROOT || "/home/themachinist/factory_runtime";
+export type ReviewLoopStatus = LoopState["status"] | "blocked_missing_evals";
+
+const FACTORY_ROOT = assertFactoryRoot();
 
 export class ReviewConvergenceHarness {
   private ticketDir: string;
@@ -93,12 +97,20 @@ export class ReviewConvergenceHarness {
       state.status = "VERIFYING";
       const oracleOk = this.runScript(this.lockedOraclePath, "locked_oracle");
       const evalScript = path.join(this.ticketDir, "run_evals.sh");
-      const evalOk = fs.existsSync(evalScript) ? this.runScript(evalScript, "ticket_evals") : true;
+      const missingEvals = !isExecutableFile(evalScript);
+      const evalOk = missingEvals ? false : this.runScript(evalScript, "ticket_evals");
+      const reviewLoopOnEvalFail: ReviewLoopStatus = missingEvals
+        ? "blocked_missing_evals"
+        : "ESCALATED";
 
-      this.writeProofManifest(oracleOk, evalOk, diffScope);
+      this.writeProofManifest(oracleOk, evalOk, diffScope, missingEvals ? "blocked_missing_evals" : state.status);
 
       if (!oracleOk || !evalOk) {
-        console.warn(`[EVAL FAILED] Locked oracle=${oracleOk}, Ticket evals=${evalOk}.`);
+        if (missingEvals) {
+          console.error(`[EVAL FAILED] run_evals.sh missing or not executable — fail closed.`);
+        } else {
+          console.warn(`[EVAL FAILED] Locked oracle=${oracleOk}, Ticket evals=${evalOk}.`);
+        }
         state.history.push({
           round,
           timestamp: new Date().toISOString(),
@@ -112,13 +124,16 @@ export class ReviewConvergenceHarness {
         if (round >= state.maxRounds || !this.options.autoRemediate) {
           state.status = "ESCALATED";
           this.saveState(state);
+          this.writeProofManifest(oracleOk, evalOk, diffScope, reviewLoopOnEvalFail);
           this.writeEscalationReport([
             {
               severity: "CRITICAL",
               file: evalOk ? "factory/locked_evals/00_smoke_oracle.sh" : `specs/tickets/${this.ticketId}/run_evals.sh`,
               line: 1,
-              bugClass: "eval_gate_failure",
-              description: "Mandatory proof evaluation failed before review pass.",
+              bugClass: missingEvals ? "blocked_missing_evals" : "eval_gate_failure",
+              description: missingEvals
+                ? "run_evals.sh missing or not executable; review-loop fails closed."
+                : "Mandatory proof evaluation failed before review pass.",
             },
           ]);
           return false;
@@ -135,7 +150,7 @@ export class ReviewConvergenceHarness {
       const diffText = this.captureGitDiff(diffScope);
       fs.writeFileSync(path.join(this.ticketDir, "scratch_diff.patch"), diffText, "utf-8");
 
-      const findings = this.runReviewer(diffText, round);
+      const findings = this.dropFabricatedMissingFindings(this.runReviewer(diffText, round));
       this.logPreExistingFindings(findings.filter((f) => f.severity === "PRE_EXISTING"));
 
       const actionable = findings.filter(
@@ -159,6 +174,7 @@ export class ReviewConvergenceHarness {
         console.log(`[CONVERGENCE ACHIEVED] Zero blocking defects in Round ${round}.`);
         state.status = "CONVERGED";
         this.saveState(state);
+        this.writeProofManifest(true, true, diffScope, state.status);
         this.writeScorecard(state, findings);
         return true;
       }
@@ -172,6 +188,7 @@ export class ReviewConvergenceHarness {
         console.error(`[ESCALATED] Stopping at Round ${round} (maxRounds=${state.maxRounds}, autoRemediate=${Boolean(this.options.autoRemediate)}).`);
         state.status = "ESCALATED";
         this.saveState(state);
+        this.writeProofManifest(true, true, diffScope, state.status);
         this.writeEscalationReport(newActionable);
         return false;
       }
@@ -217,6 +234,55 @@ export class ReviewConvergenceHarness {
     const logBody = `# ${label} (${new Date().toISOString()})\nExit: ${res.status}\n\n## STDOUT\n${res.stdout || ""}\n## STDERR\n${res.stderr || ""}\n`;
     fs.writeFileSync(path.join(this.proofDir, `${label}.log`), logBody, "utf-8");
     return res.status === 0;
+  }
+
+  private dropFabricatedMissingFindings(findings: ReviewFinding[]): ReviewFinding[] {
+    const missingClass = /missing.*(file|proof|evidence)/i;
+    const exitCodeDefect = /exit[- ]?code|process\.exit|circuitOpen|HEALTH_FORCE_STATUS/i;
+    return findings.filter((finding) => {
+      if (!missingClass.test(finding.bugClass)) return true;
+      const claim = `${finding.bugClass}\n${finding.file}\n${finding.description}`;
+      if (exitCodeDefect.test(claim)) return true;
+      if (this.citedPathExists(finding)) {
+        console.warn(
+          `[REVIEW] Dropping ${finding.bugClass} (${finding.file}:${finding.line}); cited path exists after a passing prove phase.`
+        );
+        return false;
+      }
+      if (/eval|proof|evidence|run_evals/i.test(claim)) {
+        console.warn(
+          `[REVIEW] Dropping ${finding.bugClass}; ticket evals and locked oracle passed.`
+        );
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private citedPathExists(finding: ReviewFinding): boolean {
+    const candidates = new Set<string>();
+    const consider = (value: string) => {
+      const trimmed = value.trim();
+      if (!trimmed || trimmed === "unknown") return;
+      if (!trimmed.includes("\n") && !trimmed.includes(" ")) candidates.add(trimmed);
+      for (const match of trimmed.matchAll(/(?:[\w.@-]+\/)+[\w.@-]+/g)) {
+        candidates.add(match[0]);
+      }
+    };
+    consider(finding.file);
+    consider(finding.description);
+    for (const rel of candidates) {
+      const normalized = rel.replace(/^\.?\//, "");
+      const paths = [
+        normalized,
+        path.resolve(this.worktreeDir, normalized),
+        path.resolve(FACTORY_ROOT, normalized),
+        path.resolve(this.ticketDir, normalized),
+        path.resolve(this.proofDir, normalized),
+      ];
+      if (paths.some((candidate) => fs.existsSync(candidate))) return true;
+    }
+    return false;
   }
 
   private runDeterministicStaticChecks(diffText: string): ReviewFinding[] {
@@ -311,7 +377,12 @@ export class ReviewConvergenceHarness {
     });
   }
 
-  private writeProofManifest(oracleOk: boolean, evalOk: boolean, diffScope: string): void {
+  private writeProofManifest(
+    oracleOk: boolean,
+    evalOk: boolean,
+    diffScope: string,
+    reviewLoop: ReviewLoopStatus
+  ): void {
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: this.worktreeDir, encoding: "utf-8" });
     const branch = spawnSync("git", ["branch", "--show-current"], { cwd: this.worktreeDir, encoding: "utf-8" });
     const proof = {
@@ -323,6 +394,7 @@ export class ReviewConvergenceHarness {
       diffScope,
       lockedOraclePassed: oracleOk,
       ticketEvalsPassed: evalOk,
+      reviewLoop,
     };
     fs.writeFileSync(path.join(this.proofDir, "proof.json"), JSON.stringify(proof, null, 2), "utf-8");
   }

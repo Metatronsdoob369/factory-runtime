@@ -14,3 +14,10 @@ node_modules/
 .vs/
 specs/tickets/**/scratch_diff.patch
 *.tmp
+
+# Incident snapshots (kept on disk, not in git)
+factory/incidents/quarantine/
+factory/incidents/incident_*.log
+
+# In-progress ticket drafts (outside the TKT-* schema scan)
+specs/tickets/_drafts/

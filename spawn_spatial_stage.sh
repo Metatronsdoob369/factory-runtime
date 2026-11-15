@@ -6,7 +6,11 @@
 # ==============================================================================
 set -euo pipefail
 
-FACTORY_ROOT="/home/themachinist/factory_runtime"
+FACTORY_ROOT="${FACTORY_ROOT:-/home/themachinist/factory_runtime}"
+# shellcheck source=scripts/lib/factory-root.sh
+source "${FACTORY_ROOT}/scripts/lib/factory-root.sh"
+assert_factory_root
+
 WORKTREE_DIR="${FACTORY_ROOT}/worktrees"
 SPATIAL_SKILL_DIR="/home/themachinist/.claude/skills/spatial-media-factory"
 GATE_PY="/home/themachinist/.venvs/flyover/bin/python"
