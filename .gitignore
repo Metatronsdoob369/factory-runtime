@@ -15,6 +15,9 @@ node_modules/
 specs/tickets/**/scratch_diff.patch
 *.tmp
 
+# Route coverage ledger and generated reports (kept on disk, not in git)
+memory/coverage/
+
 # Incident snapshots (kept on disk, not in git)
 factory/incidents/quarantine/
 factory/incidents/incident_*.log

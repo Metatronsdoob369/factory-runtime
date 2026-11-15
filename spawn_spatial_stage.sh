@@ -59,7 +59,8 @@ cp "${ARCHETYPE_FILE}" "${STAGE_ROOT}/01_brief/ACTIVE_ARCHETYPE.md"
 
 # Capture live VRAM snapshot into 06_receipts/00_vram_preflight.json
 if [ -x "${GATE_PY}" ] && [ -f "${GATE_SCRIPT}" ]; then
-  "${GATE_PY}" "${GATE_SCRIPT}" vram > "${STAGE_ROOT}/06_receipts/00_vram_preflight.json" || true
+  "${GATE_PY}" "${GATE_SCRIPT}" vram --ticket "${TICKET_ID}" --route vram.preflight \
+    --receipt "${STAGE_ROOT}/06_receipts/00_vram_preflight.json" --by spawn_spatial_stage.sh > /dev/null || true
 fi
 
 cat << JSON_EOF > "${STAGE_ROOT}/stage-manifest.json"

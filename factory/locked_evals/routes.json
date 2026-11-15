@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "routes": {
+    "vram.preflight": {
+      "track": "spatial-3d",
+      "stage": "01_brief",
+      "kind": "gpu",
+      "command": "verify_artifact_gate.py vram (run by spawn_spatial_stage.sh)"
+    },
+    "mesh.gate": {
+      "track": "spatial-3d",
+      "stage": "02_still_or_mesh",
+      "kind": "mesh",
+      "command": "verify_artifact_gate.py glb <mesh.glb>"
+    },
+    "ue.import-units": {
+      "track": "spatial-3d",
+      "stage": "02_still_or_mesh",
+      "kind": "scene",
+      "command": "UE 5.8 import checked on a known bounding box (coverage record)"
+    },
+    "stills.media": {
+      "track": "spatial-3d",
+      "stage": "02_still_or_mesh",
+      "kind": "stills",
+      "command": "verify_artifact_gate.py media <still.png>"
+    },
+    "stills.review": {
+      "track": "spatial-3d",
+      "stage": "02_still_or_mesh",
+      "kind": "stills",
+      "command": "visual review approval by Joe or ui-reviewer (coverage record)"
+    },
+    "stl.gate": {
+      "track": "spatial-3d",
+      "stage": "03_scene_or_animate",
+      "kind": "cad",
+      "command": "verify_artifact_gate.py stl <part.stl>"
+    },
+    "cad.roundtrip": {
+      "track": "spatial-3d",
+      "stage": "03_scene_or_animate",
+      "kind": "cad",
+      "command": "cadcraft-cli roundtrip <drawing.dxf> (coverage record)"
+    },
+    "blend.gate": {
+      "track": "spatial-3d",
+      "stage": "03_scene_or_animate",
+      "kind": "scene",
+      "command": "verify_artifact_gate.py blend <scene.blend>"
+    },
+    "cad.param-mutation": {
+      "track": "spatial-3d",
+      "stage": "04_render_or_interactive",
+      "kind": "cad",
+      "command": "parametric mutation proof (coverage record)"
+    },
+    "video.media": {
+      "track": "spatial-3d",
+      "stage": "04_render_or_interactive",
+      "kind": "video",
+      "command": "verify_artifact_gate.py media <video.mp4> --width --height --fps --frames"
+    },
+    "browser.check": {
+      "track": "spatial-3d",
+      "stage": "04_render_or_interactive",
+      "kind": "web",
+      "command": "headless browser scroll-linked parallax check (coverage record)"
+    },
+    "promote": {
+      "track": "spatial-3d",
+      "stage": "05_deploy",
+      "kind": "ticket",
+      "command": "promotion step, after 'bun scripts/coverage.ts check <ticket>' passes (coverage record)",
+      "terminal": true
+    },
+    "ticket.evals": {
+      "track": "software",
+      "stage": "04_proof",
+      "kind": "ticket",
+      "command": "specs/tickets/<ticket>/run_evals.sh -> proof.json ticketEvalsPassed"
+    },
+    "locked.oracle": {
+      "track": "software",
+      "stage": "04_proof",
+      "kind": "ticket",
+      "command": "factory/locked_evals/00_smoke_oracle.sh -> proof.json lockedOraclePassed"
+    },
+    "review.loop": {
+      "track": "software",
+      "stage": "05_review",
+      "kind": "ticket",
+      "command": ".claude/scripts/review-loop.ts -> proof.json reviewLoop"
+    },
+    "ship": {
+      "track": "software",
+      "stage": "06_ship",
+      "kind": "ticket",
+      "command": "scripts/ship-ticket.sh -> factory/06_ship/<ticket>_shipped.md",
+      "terminal": true
+    }
+  },
+  "requirements": {
+    "software": ["ticket.evals", "locked.oracle", "review.loop", "ship"],
+    "spatial-3d:aerial-rising-reveal": [
+      "vram.preflight",
+      "mesh.gate",
+      "stills.media",
+      "stills.review",
+      "blend.gate",
+      "video.media",
+      "promote"
+    ],
+    "spatial-3d:parametric-cad-brep": [["stl.gate", "cad.roundtrip"], "cad.param-mutation", "promote"],
+    "spatial-3d:depth-parallax-scroll": ["stills.media", "video.media", "browser.check", "promote"],
+    "spatial-3d:ue5-water-foliage-patch": [
+      "vram.preflight",
+      "ue.import-units",
+      "stills.media",
+      "video.media",
+      "promote"
+    ]
+  }
+}
