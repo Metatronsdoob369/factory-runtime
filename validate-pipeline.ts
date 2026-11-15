@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { assertFactoryRoot } from './scripts/lib/factory-root.ts';
 
 interface AuditItem {
   check: string;
@@ -7,7 +8,7 @@ interface AuditItem {
   details: string;
 }
 
-const ROOT = process.cwd();
+const ROOT = assertFactoryRoot();
 const audit: AuditItem[] = [];
 
 function check(name: string, condition: boolean, details: string) {
@@ -112,6 +113,98 @@ check(
   "11. Review Skill Manifest",
   fs.existsSync(skillPath),
   fs.existsSync(skillPath) ? "factory/skills/review-loop.md present" : "Missing review skill manifest"
+);
+
+function isExec(p: string): boolean {
+  try {
+    const st = fs.statSync(p);
+    return st.isFile() && (st.mode & 0o111) !== 0;
+  } catch {
+    return false;
+  }
+}
+
+const loopSrc = loopExists ? fs.readFileSync(reviewLoopPath, 'utf8') : '';
+const spawnSrc = fs.existsSync(path.join(ROOT, 'spawn_worker.sh'))
+  ? fs.readFileSync(path.join(ROOT, 'spawn_worker.sh'), 'utf8')
+  : '';
+const watchdogSrc = fs.existsSync(path.join(ROOT, 'watchdog_daemon.sh'))
+  ? fs.readFileSync(path.join(ROOT, 'watchdog_daemon.sh'), 'utf8')
+  : '';
+const shipPath = path.join(ROOT, 'scripts/ship-ticket.sh');
+const recyclePath = path.join(ROOT, 'recycle_ticket.sh');
+const preflightPath = path.join(ROOT, 'scripts/preflight-ticket.ts');
+const promotePath = path.join(ROOT, 'scripts/promote-ticket.ts');
+const workerEntryPath = path.join(ROOT, 'scripts/worker-entry.sh');
+const preMergeHook = path.join(ROOT, '.git/hooks/pre-merge-commit');
+const updateHook = path.join(ROOT, '.git/hooks/update');
+
+const missingEvalsFailClosed =
+  /blocked_missing_evals/.test(loopSrc) &&
+  !/existsSync\(evalScript\) \? this\.runScript\(evalScript, "ticket_evals"\) : true/.test(loopSrc) &&
+  !/: true;\s*$/m.test(loopSrc.split('evalScript')[1]?.slice(0, 200) ?? ': true;');
+
+check(
+  "12. Missing run_evals.sh fails closed",
+  missingEvalsFailClosed,
+  missingEvalsFailClosed
+    ? "review-loop.ts fail-closed on missing/non-executable run_evals.sh"
+    : "review-loop.ts still treats missing run_evals.sh as success"
+);
+
+const spawnNoIdle =
+  spawnSrc.length > 0 &&
+  !/tail -f \/dev\/null/.test(spawnSrc) &&
+  /preflight-ticket\.ts/.test(spawnSrc) &&
+  /worker command required/.test(spawnSrc);
+
+check(
+  "13. spawn_worker.sh refuses idle",
+  spawnNoIdle,
+  spawnNoIdle
+    ? "spawn_worker.sh has no tail -f /dev/null, requires worker command, calls preflight"
+    : "spawn_worker.sh still contains idle default or skips preflight"
+);
+
+const shipOk = isExec(shipPath) && /reviewLoop/.test(fs.readFileSync(shipPath, 'utf8')) && /CONVERGED/.test(fs.readFileSync(shipPath, 'utf8'));
+const hooksOk = isExec(preMergeHook) && isExec(updateHook) && /FACTORY_SHIP_OK/.test(fs.readFileSync(preMergeHook, 'utf8'));
+check(
+  "14. ship-ticket.sh + merge hooks",
+  shipOk && hooksOk,
+  shipOk && hooksOk
+    ? "scripts/ship-ticket.sh exists; pre-merge-commit and update hooks executable"
+    : "ship path or git merge hooks missing/not executable"
+);
+
+const recycleOk =
+  isExec(recyclePath) &&
+  /ALERT/.test(fs.readFileSync(recyclePath, 'utf8')) &&
+  /force-quarantine/.test(fs.readFileSync(recyclePath, 'utf8')) &&
+  !/git merge/.test(fs.readFileSync(recyclePath, 'utf8'));
+const workerOk = isExec(workerEntryPath) && /heartbeat/.test(fs.readFileSync(workerEntryPath, 'utf8'));
+const promoteOk = fs.existsSync(promotePath) && fs.existsSync(preflightPath);
+const watchdogIdle =
+  /heartbeat/.test(watchdogSrc) &&
+  /tail -f \/dev\/null/.test(watchdogSrc) &&
+  /No \/workspace\/\.factory\/heartbeat after one poll/.test(watchdogSrc);
+
+check(
+  "15. Recycle / promote / heartbeat entry",
+  recycleOk && workerOk && promoteOk && watchdogIdle,
+  recycleOk && workerOk && promoteOk && watchdogIdle
+    ? "recycle_ticket.sh (ALERT/--force-quarantine, never merge), worker-entry heartbeat, promote+preflight, watchdog idle kill"
+    : "recycle/promote/worker-entry/watchdog idle-kill incomplete"
+);
+
+const rootPin =
+  fs.readFileSync(path.join(ROOT, 'scripts/lib/factory-root.sh'), 'utf8').includes('/Users/joewales/Factory_runtime') &&
+  spawnSrc.includes('assert_factory_root');
+check(
+  "16. FACTORY_ROOT pin aborts Mac tree",
+  rootPin,
+  rootPin
+    ? "factory-root.sh + spawn_worker abort /Users/joewales/Factory_runtime"
+    : "FACTORY_ROOT pin missing"
 );
 
 // Summary Scorecard Output

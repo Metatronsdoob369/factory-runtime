@@ -20,6 +20,7 @@
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { assertFactoryRoot } from './scripts/lib/factory-root.ts';
 
 interface CheckResult {
   criterion: string;
@@ -27,7 +28,7 @@ interface CheckResult {
   evidence: string;
 }
 
-const ROOT = process.cwd();
+const ROOT = assertFactoryRoot();
 const results: CheckResult[] = [];
 
 function record(criterion: string, passed: boolean, evidence: string): void {
@@ -154,10 +155,59 @@ const probeContainer = `agent-worker-${probeTicket}`;
 const probeWorktree = path.join(ROOT, 'worktrees', probeTicket);
 const probeBranch = `feat/${probeTicket}`;
 
+function writeProbeContract(ticketId: string): void {
+  const dir = path.join(ROOT, 'specs/tickets', ticketId);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'rd.md'),
+    `---
+ticket_id: ${ticketId}
+track: software
+risk_tier: low
+status: specified
+in_scope:
+  - src/services/pipeline_probe.ts
+non_goals:
+  - factory/locked_evals
+objective: Live validator probe for cgroup, oracle, and review-loop.
+---
+# Probe ${ticketId}
+`
+  );
+  fs.writeFileSync(path.join(dir, 'eval.md'), `# Probe evals\n\nExit 0.\n`);
+  const evals = path.join(dir, 'run_evals.sh');
+  fs.writeFileSync(evals, '#!/usr/bin/env bash\nset -euo pipefail\necho probe-evals-ok\n');
+  fs.chmodSync(evals, 0o755);
+  fs.writeFileSync(
+    path.join(ROOT, 'factory/01_routing', `BRIEF_${ticketId}.md`),
+    `# Routing Brief — ${ticketId}\n\n- **TKT_ID:** ${ticketId}\n- **track:** software\n- **risk_tier:** low\n- **Goal:** live validator probe.\n`
+  );
+}
+
+const boardPath = path.join(ROOT, 'specs/tickets/board.md');
+const boardBackup = fs.existsSync(boardPath) ? fs.readFileSync(boardPath, 'utf8') : '';
+
 try {
-  const spawnRes = run('bash', ['./spawn_worker.sh', '--detach', probeTicket]);
+  writeProbeContract(probeTicket);
+  const promote = run('bun', ['scripts/promote-ticket.ts', probeTicket]);
+  if (promote.status !== 0) {
+    record('5. Live Docker Cgroup & :ro Sandbox', false, `promote-ticket.ts failed: ${promote.stderr || promote.stdout}`);
+    record('6. Counterparty Oracle & Review Loop', false, 'Skipped because probe ticket could not be promoted');
+  } else {
+  const idleRefuse = run('bash', ['./spawn_worker.sh', '--detach', probeTicket]);
+  const idleOk =
+    idleRefuse.status !== 0 &&
+    /worker command required/.test(`${idleRefuse.stdout || ''}\n${idleRefuse.stderr || ''}`);
+  const tailRefuse = run('bash', ['./spawn_worker.sh', '--detach', probeTicket, 'tail', '-f', '/dev/null']);
+  const tailOk = tailRefuse.status !== 0;
+
+  const spawnRes = run('bash', ['./spawn_worker.sh', '--detach', probeTicket, 'sleep', '180']);
   if (spawnRes.status !== 0) {
-    record('5. Live Docker Cgroup & :ro Sandbox', false, `spawn_worker.sh failed: ${spawnRes.stderr}`);
+    record(
+      '5. Live Docker Cgroup & :ro Sandbox',
+      false,
+      `spawn_worker.sh failed (idleRefuse=${idleOk}, tailRefuse=${tailOk}): ${spawnRes.stderr || spawnRes.stdout}`
+    );
     record('6. Counterparty Oracle & Review Loop', false, 'Skipped because worker container failed to start');
   } else {
     // Inspect live cgroup & security options
@@ -186,8 +236,8 @@ try {
 
     record(
       '5. Live Docker Cgroup & :ro Sandbox',
-      cgroupOk && roBlocked,
-      `CPUs=${Number(nanoCpus) / 1e9}, Mem=${Number(mem) / 1024 ** 3}GiB, no-new-privs=${/no-new-privileges:true/.test(secOpt || '')}, :ro tamper blocked=${roBlocked}`
+      cgroupOk && roBlocked && idleOk && tailOk,
+      `idle argv refused=${idleOk}, tail -f refused=${tailOk}, CPUs=${Number(nanoCpus) / 1e9}, Mem=${Number(mem) / 1024 ** 3}GiB, no-new-privs=${/no-new-privileges:true/.test(secOpt || '')}, :ro tamper blocked=${roBlocked}`
     );
 
     // 6a. Negative test: plant illegal src/ui -> src/repositories import and prove oracle catches it
@@ -214,25 +264,40 @@ try {
       positiveConverged =
         proof.lockedOraclePassed === true &&
         proof.ticketEvalsPassed === true &&
+        proof.reviewLoop === 'CONVERGED' &&
+        proof.reviewLoop !== 'pending' &&
         card.status === 'CONVERGED';
     }
 
     record(
       '6. Counterparty Oracle & Review Loop',
       negativeCaught && positiveConverged,
-      `Negative UI->Repo bypass rejected=${negativeCaught}; Clean service converged=${positiveConverged}`
+      `Negative UI->Repo bypass rejected=${negativeCaught}; Clean service converged=${positiveConverged}; loopStatus=${loopRun.status}`
     );
   }
+  }
 } finally {
-  // Always restore pristine repository state
+  // Restore board first so a later worktree chmod/rm failure cannot leak a probe row.
+  if (boardBackup) {
+    fs.writeFileSync(boardPath, boardBackup, 'utf8');
+  }
   run('docker', ['stop', '-t', '2', probeContainer]);
   if (fs.existsSync(probeWorktree)) {
     run('git', ['worktree', 'remove', '--force', probeWorktree]);
   }
+  if (fs.existsSync(probeWorktree)) {
+    run('chmod', ['-R', 'u+w', probeWorktree]);
+    run('rm', ['-rf', probeWorktree]);
+  }
+  if (fs.existsSync(probeWorktree)) {
+    run('sudo', ['-n', 'rm', '-rf', probeWorktree]);
+  }
+  run('git', ['worktree', 'prune']);
   run('git', ['branch', '-D', probeBranch]);
   fs.rmSync(path.join(ROOT, 'specs/tickets', probeTicket), { recursive: true, force: true });
   fs.rmSync(path.join(ROOT, 'factory/04_proof', probeTicket), { recursive: true, force: true });
   fs.rmSync(path.join(ROOT, 'factory/05_review', `${probeTicket}_scorecard.json`), { force: true });
+  fs.rmSync(path.join(ROOT, 'factory/01_routing', `BRIEF_${probeTicket}.md`), { force: true });
 }
 
 // 7. Spatial-3D & DCC Toolchain Readiness (Blender 5.2, UE 5.8.3, CADCraft, VRAM Gate)
@@ -261,8 +326,31 @@ try {
     }
   }
 
-  const allSpatialOk = fs.existsSync(spatialLauncher) && archetypesOk && blenderOk && ueOk && cadOk && vramOk;
-  record('7. Spatial-3D & DCC Bridge Readiness', allSpatialOk, vramDetail);
+  record('7a. Blender 5.2', blenderOk, blenderOk ? '/mnt/c/Tools/Blender 5.2/blender.exe present' : 'Blender 5.2 missing');
+  record('7b. UE 5.8.3', ueOk, ueOk ? 'UnrealEditor-Cmd.exe present' : 'UE 5.8 missing');
+  record('7c. CADCraft CLI', cadOk, cadOk ? '/usr/bin/cadcraft-cli present' : 'cadcraft-cli missing');
+  record(
+    '7d. VRAM gate (nvidia-smi PATH)',
+    vramOk,
+    vramOk ? vramDetail : `${vramDetail}; stdout=${(vramGate.stdout || '').slice(0, 180)} stderr=${(vramGate.stderr || '').slice(0, 180)}`
+  );
+  record(
+    '7e. Spatial launcher & archetypes',
+    fs.existsSync(spatialLauncher) && archetypesOk,
+    fs.existsSync(spatialLauncher) && archetypesOk
+      ? 'spawn_spatial_stage.sh + 4 archetypes present'
+      : 'spatial launcher or archetypes missing'
+  );
+}
+
+{
+  const ss = run('ss', ['-ltn']);
+  const listening = /:2223\b/.test(ss.stdout || '') || /:2223\b/.test(ss.stderr || '');
+  record(
+    '8. WSL sshd on 2223',
+    listening,
+    listening ? 'sshd listening on 0.0.0.0:2223 (Host 5820-wsl / ProxyJump)' : 'sshd not listening on 2223'
+  );
 }
 
 // Summary Table

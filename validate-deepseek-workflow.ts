@@ -1,5 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { assertFactoryRoot } from './scripts/lib/factory-root.ts';
+import {
+  BOARD_MODES,
+  TICKET_STATUSES,
+  parseBoardTable,
+  ticketDirSatisfiesSchema,
+} from './scripts/ticket-schema.ts';
 
 interface AuditItem {
   component: string;
@@ -7,7 +14,7 @@ interface AuditItem {
   details: string;
 }
 
-const ROOT = process.cwd();
+const ROOT = assertFactoryRoot();
 const audit: AuditItem[] = [];
 
 function check(component: string, condition: boolean, details: string) {
@@ -42,20 +49,21 @@ let ticketDetails = "specs/tickets directory not found";
 
 if (ticketsExist) {
   const entries = fs.readdirSync(ticketsDir, { withFileTypes: true });
-  const ticketDirs = entries.filter(e => e.isDirectory() && !e.name.startsWith('.'));
-  
+  const ticketDirs = entries.filter(e => e.isDirectory() && /^TKT-/.test(e.name));
+
   if (ticketDirs.length === 0) {
-    ticketDetails = "specs/tickets/ exists, but no ticket directories provisioned yet";
-    ticketContractCompliant = true; // structure exists
+    ticketDetails = "specs/tickets/ exists with no TKT-* directories yet";
+    ticketContractCompliant = true;
   } else {
-    const compliant = ticketDirs.every(d => {
-      const dirPath = path.join(ticketsDir, d.name);
-      return fs.existsSync(path.join(dirPath, 'rd.md')) && fs.existsSync(path.join(dirPath, 'eval.md'));
-    });
-    ticketContractCompliant = compliant;
-    ticketDetails = compliant 
-      ? `All ${ticketDirs.length} active ticket(s) contain both rd.md and eval.md` 
-      : "Some ticket directories are missing mandatory rd.md or eval.md files";
+    const failures: string[] = [];
+    for (const d of ticketDirs) {
+      const result = ticketDirSatisfiesSchema(ROOT, d.name);
+      if (!result.ok) failures.push(`${d.name}: ${result.detail}`);
+    }
+    ticketContractCompliant = failures.length === 0;
+    ticketDetails = ticketContractCompliant
+      ? `All ${ticketDirs.length} TKT-* ticket(s) satisfy rd.md frontmatter + eval.md + executable run_evals.sh`
+      : failures.join("; ");
   }
 }
 check("2. Ticket Specification Hierarchy", ticketsExist && ticketContractCompliant, ticketDetails);
@@ -68,14 +76,22 @@ let boardDetails = "Missing specs/tickets/board.md";
 
 if (boardExists) {
   const content = fs.readFileSync(boardPath, 'utf8');
-  const hasStatus = /draft|ready|done/i.test(content);
-  const hasMode = /solo|team/i.test(content);
-  const hasRunsOrDependencies = /runs|waiting|parallel|dependency/i.test(content);
-  
-  boardCompliant = hasStatus && hasMode && hasRunsOrDependencies;
-  boardDetails = boardCompliant 
-    ? "board.md tracking status (draft/ready/done), mode (solo/team), and run dependencies" 
-    : "board.md exists but lacks required columns (Status, Mode [solo/team], Dependencies)";
+  const headerOk =
+    content.includes("Ticket ID") &&
+    content.includes("Status") &&
+    content.includes("Mode") &&
+    /Runs/i.test(content) &&
+    /Dependenc/i.test(content);
+  const rows = parseBoardTable(content);
+  const statusSet = new Set<string>(TICKET_STATUSES);
+  const modeSet = new Set<string>(BOARD_MODES);
+  const badRows = rows.filter(
+    (row) => !statusSet.has(row.status) || !modeSet.has(row.mode) || !row.ticketId
+  );
+  boardCompliant = headerOk && rows.length > 0 && badRows.length === 0;
+  boardDetails = boardCompliant
+    ? `board.md table parsed: ${rows.length} row(s) with valid Status/Mode cells`
+    : `board.md table parse failed (headerOk=${headerOk}, rows=${rows.length}, bad=${badRows.length})`;
 }
 check("3. Central Kanban Board (board.md)", boardCompliant, boardDetails);
 
