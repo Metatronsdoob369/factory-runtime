@@ -92,6 +92,23 @@ describe("remediate.ts", () => {
     expect(res.stdout).toContain("nothing to append");
   });
 
+  it("does NOT skip project whose name is a substring of an existing word", () => {
+    const hubDir = join(hive, "10-Projects", "go");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_go-Hub.md"), "Go language hub.\n");
+
+    writeFileSync(
+      join(hive, "00-Director", "Project-Roster.md"),
+      "- **existing** — Already here.\\n- **Hugo** — Static site generator.\\n\\n"
+    );
+
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("appended: go");
+    const roster = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
+    expect(roster).toContain("**go**");
+  });
+
   it("skips folder without _<name>-Hub.md", () => {
     const hubDir = join(hive, "10-Projects", "nohub");
     mkdirSync(hubDir, { recursive: true });

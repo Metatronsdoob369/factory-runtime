@@ -86,10 +86,10 @@ function findMissingProjects(
     if (!existsSync(hubPath)) continue;
 
     const pathRef = `10-Projects/${name}/`;
-    const nameRef = name.toLowerCase();
-    const rosterLower = rosterText.toLowerCase();
+    const pathMatch = rosterText.toLowerCase().includes(pathRef.toLowerCase());
+    const nameMatch = new RegExp(`\\b${name}\\b`, "i").test(rosterText);
 
-    if (rosterLower.includes(pathRef.toLowerCase()) || rosterLower.includes(nameRef)) {
+    if (pathMatch || nameMatch) {
       continue;
     }
 
