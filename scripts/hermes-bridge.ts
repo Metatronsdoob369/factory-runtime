@@ -216,14 +216,19 @@ function runPipeline(ticketId: string, doShip: boolean): void {
 
   // Step 3: Optional Conductor verification & Ship
   if (!doShip) {
-    console.log(`\n[BRIDGE] CONVERGED for ${ticketId}. Re-run with --ship or run scripts/ship-ticket.sh ${ticketId}.`);
+    console.log(`\n[BRIDGE] CONVERGED for ${ticketId}. Re-run with --ship or run bun scripts/hermes-bridge.ts ship ${ticketId}.`);
     return;
   }
+  shipTicket(ticketId, taskId);
+}
 
-  // Require clean main before shipping
-  const mainDirty = run("git", ["status", "--porcelain"]).stdout.trim();
+function shipTicket(ticketId: string, taskId = ""): void {
+  assertValidTicketId(ticketId);
+
+  // Require no modified tracked files on main before shipping (untracked proof artifacts from review-loop are expected)
+  const mainDirty = run("git", ["status", "--porcelain", "--untracked-files=no"]).stdout.trim();
   if (mainDirty) {
-    throw new Error(`Refusing to ship ${ticketId}: main working tree is dirty:\n${mainDirty}`);
+    throw new Error(`Refusing to ship ${ticketId}: main has modified tracked files:\n${mainDirty}`);
   }
 
   console.log(`\n[BRIDGE] [3/4] Shipping ${ticketId} via scripts/ship-ticket.sh...`);
@@ -235,10 +240,19 @@ function runPipeline(ticketId: string, doShip: boolean): void {
   }
 
   updateBoardStatusDone(ticketId);
-  const boardDirty = run("git", ["status", "--porcelain", "specs/tickets/board.md"]).stdout.trim();
-  if (boardDirty) {
-    run("git", ["add", "specs/tickets/board.md", `factory/06_ship/${ticketId}_shipped.md`, "memory/ledger.md"]);
-    run("git", ["commit", "-m", `docs(ship): record ${ticketId} shipped & board done`]);
+  run("git", [
+    "add",
+    "specs/tickets/board.md",
+    `factory/04_proof/${ticketId}/proof.json`,
+    `factory/05_review/${ticketId}_scorecard.json`,
+    `factory/06_ship/${ticketId}_shipped.md`,
+    `specs/tickets/${ticketId}/state.json`,
+    `specs/tickets/${ticketId}/state.md`,
+    "memory/ledger.md",
+  ]);
+  const staged = run("git", ["diff", "--cached", "--name-only"]).stdout.trim();
+  if (staged) {
+    run("git", ["commit", "-m", `docs(ship): record ${ticketId} proof, scorecard, receipt & board done`]);
   }
 
   // Step 4: Refresh coverage ledger & mark Hermes Kanban card complete
@@ -276,6 +290,7 @@ function main(): void {
     console.log("Usage:");
     console.log("  bun scripts/hermes-bridge.ts enqueue <TKT_ID>");
     console.log("  bun scripts/hermes-bridge.ts run <TKT_ID> [--ship]");
+    console.log("  bun scripts/hermes-bridge.ts ship <TKT_ID> [taskId]");
     console.log("  bun scripts/hermes-bridge.ts status");
     process.exit(0);
   }
@@ -294,6 +309,10 @@ function main(): void {
   }
   if (cmd === "run") {
     runPipeline(arg1, rest.includes("--ship"));
+    return;
+  }
+  if (cmd === "ship") {
+    shipTicket(arg1, rest[0] || "");
     return;
   }
   console.error(`Unknown command '${cmd}'`);

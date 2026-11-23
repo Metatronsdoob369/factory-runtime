@@ -1,0 +1,29 @@
+{
+  "ticketId": "TKT-002",
+  "currentRound": 2,
+  "maxRounds": 3,
+  "status": "CONVERGED",
+  "resolvedFindings": [
+    "logic:false-positive-skip:tools/hive-roster/remediate.ts"
+  ],
+  "history": [
+    {
+      "round": 1,
+      "timestamp": "2026-11-23T23:00:31.831Z",
+      "diffScope": "main...HEAD",
+      "passedLockedOracle": true,
+      "passedTicketEvals": true,
+      "totalFindings": 2,
+      "blockingFindings": 1
+    },
+    {
+      "round": 2,
+      "timestamp": "2026-11-23T23:03:24.222Z",
+      "diffScope": "HEAD@{1}..HEAD",
+      "passedLockedOracle": true,
+      "passedTicketEvals": true,
+      "totalFindings": 0,
+      "blockingFindings": 0
+    }
+  ]
+}
