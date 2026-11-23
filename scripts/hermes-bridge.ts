@@ -270,7 +270,15 @@ function shipTicket(ticketId: string, taskId = ""): void {
       taskId,
       `SHIPPED to main at ${headSha}. Proof: factory/04_proof/${ticketId}/proof.json. Ship receipt: factory/06_ship/${ticketId}_shipped.md.`,
     ]);
-    run("hermes", ["kanban", "--board", BOARD_SLUG, "complete", taskId]);
+    run("hermes", [
+      "kanban",
+      "--board",
+      BOARD_SLUG,
+      "complete",
+      taskId,
+      "--summary",
+      `SHIPPED ${ticketId} to main at ${headSha} with CONVERGED proof (factory/04_proof/${ticketId}/proof.json, factory/06_ship/${ticketId}_shipped.md).`,
+    ]);
   }
   console.log(`\n[BRIDGE] DONE: ${ticketId} autonomously built, reviewed, and shipped by Hermes fleet (${headSha}).`);
 }
