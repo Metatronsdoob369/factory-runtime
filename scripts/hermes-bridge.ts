@@ -129,6 +129,8 @@ function enqueueTicket(ticketId: string): { taskId: string; wtDir: string; promp
       "20m",
       "--created-by",
       "conductor",
+      "--initial-status",
+      "running",
       "--body-file",
       "-",
       "--json",
