@@ -257,7 +257,7 @@ function shipTicket(ticketId: string, taskId = ""): void {
 
   // Step 4: Refresh coverage ledger & mark Hermes Kanban card complete
   console.log(`\n[BRIDGE] [4/4] Refreshing coverage report & completing Hermes Kanban card...`);
-  const covRes = run("bun", ["scripts/coverage.ts"]);
+  const covRes = run("bun", ["scripts/coverage.ts", "report"]);
   console.log(covRes.stdout.trim());
 
   const headSha = run("git", ["rev-parse", "--short", "HEAD"]).stdout.trim();
