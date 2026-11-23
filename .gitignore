@@ -17,6 +17,13 @@ specs/tickets/**/scratch_diff.patch
 
 # Route coverage ledger and generated reports (kept on disk, not in git)
 memory/coverage/
+memory/code_mode_receipts/
+memory/sarn_rodin_bench/
+
+# Local Python virtualenvs & bytecode inside tools/
+tools/**/.venv/
+**/__pycache__/
+*.pyc
 
 # Incident snapshots (kept on disk, not in git)
 factory/incidents/quarantine/

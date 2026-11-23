@@ -341,24 +341,39 @@ export class ReviewConvergenceHarness {
       "--- END GIT DIFF ---",
     ].join("\n");
 
-    const res = spawnSync(
-      "claude",
-      ["-p", "--output-format", "text", "--append-system-prompt", reviewRules],
-      {
-        cwd: this.worktreeDir,
-        input: prompt,
-        encoding: "utf-8",
-        timeout: 180_000,
-      }
-    );
+    const useHermesReviewer =
+      process.env.HERMES_REVIEWER === "1" || process.env.FACTORY_REVIEWER === "hermes";
+
+    const res = useHermesReviewer
+      ? spawnSync(
+          "reviewer",
+          ["chat", "--oneshot", "-Q", "--in", this.worktreeDir, "--query-file", "-"],
+          {
+            cwd: this.worktreeDir,
+            input: `${reviewRules}\n\n---\n\n${prompt}`,
+            encoding: "utf-8",
+            timeout: 180_000,
+          }
+        )
+      : spawnSync(
+          "claude",
+          ["-p", "--output-format", "text", "--append-system-prompt", reviewRules],
+          {
+            cwd: this.worktreeDir,
+            input: prompt,
+            encoding: "utf-8",
+            timeout: 180_000,
+          }
+        );
 
     if (res.status !== 0 || !res.stdout) {
-      console.warn(`[REVIEW] External LLM CLI unavailable or timed out (status=${res.status}); relying on deterministic static + oracle gates.`);
+      console.warn(`[REVIEW] External LLM CLI (${useHermesReviewer ? "hermes:reviewer" : "claude"}) unavailable or timed out (status=${res.status}); relying on deterministic static + oracle gates.`);
       return staticFindings;
     }
 
     try {
-      const match = res.stdout.match(/\[[\s\S]*\]/);
+      const cleaned = res.stdout.replace(/\nsession_id:\s+\S+\s*$/m, "").trim();
+      const match = cleaned.match(/\[[\s\S]*\]/);
       const parsed: ReviewFinding[] = match ? JSON.parse(match[0]) : [];
       return [...staticFindings, ...parsed];
     } catch {
@@ -367,8 +382,23 @@ export class ReviewConvergenceHarness {
   }
 
   private invokeBuilderFix(round: number, feedback: string): void {
-    console.log(`[BUILDER] Dispatching remediation pass for Round ${round}...`);
-    const instruction = `Ticket ${this.ticketId} failed Round ${round} verification/review:\n${feedback}\n\nFix the root cause inside this worktree without weakening tests.`;
+    const useHermesBuilder =
+      process.env.HERMES_BUILDER === "1" || process.env.FACTORY_BUILDER === "hermes";
+    console.log(`[BUILDER] Dispatching remediation pass (${useHermesBuilder ? "hermes:builder" : "claude"}) for Round ${round}...`);
+    const instruction = `Ticket ${this.ticketId} failed Round ${round} verification/review:\n${feedback}\n\nFix the root cause strictly inside this worktree without weakening tests, then commit your fix on the current feat branch.`;
+    if (useHermesBuilder) {
+      spawnSync(
+        "builder",
+        ["chat", "--oneshot", "-Q", "--yolo", "--in", this.worktreeDir, "--query-file", "-"],
+        {
+          cwd: this.worktreeDir,
+          input: instruction,
+          encoding: "utf-8",
+          timeout: 600_000,
+        }
+      );
+      return;
+    }
     spawnSync("claude", ["-p", "--allow-dangerously-skip-permissions"], {
       cwd: this.worktreeDir,
       input: instruction,

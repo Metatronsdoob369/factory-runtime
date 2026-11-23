@@ -1,0 +1,211 @@
+{
+  "archetype": "landmark-miniature",
+  "read_by": "slop.pregate",
+  "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76",
+  "entries": [
+    {
+      "id": "footprint-misaligned",
+      "signature": "OSM outlines offset from the mesh",
+      "detector": "roof-hit coverage < 85% in a footprint, or a \u00b13 m shift search improves it by \u2265 10 points",
+      "threshold": "85% coverage, or a 10 point gain from a \u00b13 m shift",
+      "runs_before": "03 heights",
+      "action": "apply the shift if consistent across buildings, else flag the building",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 footprint-misaligned"
+    },
+    {
+      "id": "height-contaminated",
+      "signature": "trees or neighbors inflate roof height",
+      "detector": "height \u00f7 OSM levels outside 2.8\u20135.5 m when levels exist",
+      "threshold": "2.8\u20135.5 m per level",
+      "runs_before": "03 extrusion",
+      "action": "use tier logic, flag",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 height-contaminated"
+    },
+    {
+      "id": "osm-missing-building",
+      "signature": "v6 group with no OSM footprint",
+      "detector": "centroid match fails",
+      "threshold": "centroid match within 5 m",
+      "runs_before": "03",
+      "action": "trace from the height mask",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 osm-missing-building"
+    },
+    {
+      "id": "coplanar-contact",
+      "signature": "touching faces break the boolean union",
+      "detector": "parallel faces closer than 1e-5 m between parts",
+      "threshold": "1e-5 m",
+      "runs_before": "04 union",
+      "action": "embed overlaps of at least 0.05 m",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 coplanar-contact",
+      "check": {
+        "kind": "bbox-gap",
+        "max_gap_m": 1e-05,
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "sub-minimum-part",
+      "signature": "features under 1 mm at print scale",
+      "detector": "part dimension at print scale < 1.0 mm",
+      "threshold": "1.0 mm",
+      "runs_before": "04 union",
+      "action": "thicken",
+      "status": "observed",
+      "evidence": [
+        "A06"
+      ],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 sub-minimum-part; \u00a73 minimum feature 1.0 mm",
+      "check": {
+        "kind": "min-extent-mm",
+        "min_mm": 1.0,
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "open-part",
+      "signature": "a part is not a closed solid",
+      "detector": "boundary edges or non-manifold edges on a mesh",
+      "threshold": "0 boundary edges and 0 non-manifold edges",
+      "runs_before": "04 union",
+      "action": "close the solid before union",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a73 stage 03: each part is a closed solid",
+      "check": {
+        "kind": "closed-solid",
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "pre-union",
+      "signature": "pregate ran after the parts were already unioned",
+      "detector": "the blend contains fewer than 2 mesh objects",
+      "threshold": "at least 2 separate meshes",
+      "runs_before": "04 union",
+      "action": "run slop.pregate on the separate parts, before the union",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a74: slop.pregate before 03 union; factory/archetypes/landmark-miniature.md stage 03",
+      "check": {
+        "kind": "mesh-count-min",
+        "min_meshes": 2,
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "base-thickness",
+      "signature": "display base is not the specified thickness",
+      "detector": "Display_Base thickness differs from 8 mm by more than 0.05 mm",
+      "threshold": "8.0 mm \u00b1 0.05 mm",
+      "runs_before": "04 union",
+      "action": "rebuild the base at 8 mm",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a73: 8 mm base. Tolerance matches the \u00a74 dimension check of 0.05 mm",
+      "check": {
+        "kind": "base-thickness-mm",
+        "object": "Display_Base",
+        "mm": 8.0,
+        "tolerance_mm": 0.05,
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "print-scale",
+      "signature": "the rebuild is not at the 200 mm print scale",
+      "detector": "Display_Base horizontal extent differs from 200 mm by more than 0.05 mm",
+      "threshold": "200.0 mm \u00b1 0.05 mm on one horizontal axis",
+      "runs_before": "04 union",
+      "action": "rebuild at 200 mm / 230 m",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a73: scale 200 mm / 230 m. Tolerance matches the \u00a74 dimension check of 0.05 mm",
+      "check": {
+        "kind": "horizontal-extent-mm",
+        "object": "Display_Base",
+        "mm": 200.0,
+        "tolerance_mm": 0.05,
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "official-mark",
+      "signature": "an official mark was copied onto the nameplate",
+      "detector": "nameplate missing, or an object name contains Ascension",
+      "threshold": "a plain location nameplate and no Ascension object",
+      "runs_before": "04 union",
+      "action": "keep the plain location caption and leave the official mark in the reference files",
+      "status": "predicted",
+      "evidence": [],
+      "source": "factory/archetypes/landmark-miniature.md Nameplate; specs/tickets/_drafts/TKT-004/rd.md \u00a73: do not copy the Ascension mark",
+      "check": {
+        "kind": "nameplate-plain",
+        "applies_at": "before-union"
+      }
+    },
+    {
+      "id": "union-open",
+      "signature": "union output not closed",
+      "detector": "stl.gate on the union",
+      "threshold": "0 non-manifold edges after union",
+      "runs_before": "after 04 union",
+      "action": "height-field fallback",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 union-open. Prior evidence, before any bench attempt: Hi3D archive/hi3d-stvincents-miniature-mm.stl has 57 non-manifold edges and 32 components"
+    },
+    {
+      "id": "bake-miss",
+      "signature": "cage too short or long",
+      "detector": "background texels > 0.5% inside islands",
+      "threshold": "0.5% background texels",
+      "runs_before": "after 04 bake",
+      "action": "adjust cage extrusion, rebake",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 bake-miss"
+    },
+    {
+      "id": "vram-short",
+      "signature": "Cycles runs out of GPU memory",
+      "detector": "GPU Guardian free < 3 GB",
+      "threshold": "3 GB free",
+      "runs_before": "04 bake/render",
+      "action": "wait, or render on CPU",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 vram-short. This pregate does not render and does not require a GPU."
+    },
+    {
+      "id": "blender-api-drift",
+      "signature": "Hi3D's 4.5 script fails on 5.2",
+      "detector": "script error on Blender 5.2",
+      "threshold": "script completes on 5.2.2",
+      "runs_before": "02",
+      "action": "minimal port, recorded",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 blender-api-drift"
+    },
+    {
+      "id": "web-over-budget",
+      "signature": "web GLB too big",
+      "detector": "GLB > 4 MB",
+      "threshold": "4 MB",
+      "runs_before": "after 04 export",
+      "action": "decimate further, 1024 px atlas",
+      "status": "predicted",
+      "evidence": [],
+      "source": "specs/tickets/_drafts/TKT-004/rd.md \u00a76 web-over-budget"
+    }
+  ]
+}

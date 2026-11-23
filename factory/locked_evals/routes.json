@@ -98,10 +98,27 @@
       "kind": "ticket",
       "command": "scripts/ship-ticket.sh -> factory/06_ship/<ticket>_shipped.md",
       "terminal": true
+    },
+    "slop.pregate": {
+      "track": "spatial-3d",
+      "stage": "03_scene_or_animate",
+      "kind": "slop",
+      "command": "tools/landmark-mini/slop.py <scene.blend>"
+    },
+    "product.check": {
+      "track": "spatial-3d",
+      "stage": "04_render_or_interactive",
+      "kind": "product",
+      "command": "product.check on the print solid and web model"
     }
   },
   "requirements": {
-    "software": ["ticket.evals", "locked.oracle", "review.loop", "ship"],
+    "software": [
+      "ticket.evals",
+      "locked.oracle",
+      "review.loop",
+      "ship"
+    ],
     "spatial-3d:aerial-rising-reveal": [
       "vram.preflight",
       "mesh.gate",
@@ -111,13 +128,36 @@
       "video.media",
       "promote"
     ],
-    "spatial-3d:parametric-cad-brep": [["stl.gate", "cad.roundtrip"], "cad.param-mutation", "promote"],
-    "spatial-3d:depth-parallax-scroll": ["stills.media", "video.media", "browser.check", "promote"],
+    "spatial-3d:parametric-cad-brep": [
+      [
+        "stl.gate",
+        "cad.roundtrip"
+      ],
+      "cad.param-mutation",
+      "promote"
+    ],
+    "spatial-3d:depth-parallax-scroll": [
+      "stills.media",
+      "video.media",
+      "browser.check",
+      "promote"
+    ],
     "spatial-3d:ue5-water-foliage-patch": [
       "vram.preflight",
       "ue.import-units",
       "stills.media",
       "video.media",
+      "promote"
+    ],
+    "spatial-3d:landmark-miniature": [
+      "vram.preflight",
+      "slop.pregate",
+      "stl.gate",
+      "product.check",
+      "blend.gate",
+      "mesh.gate",
+      "stills.media",
+      "stills.review",
       "promote"
     ]
   }

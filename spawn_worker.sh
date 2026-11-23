@@ -43,7 +43,7 @@ bun "${FACTORY_ROOT}/scripts/preflight-ticket.ts" "${TICKET_ID}"
 
 BRANCH_NAME="feat/${TICKET_ID}"
 TARGET_DIR="${WORKTREE_DIR}/${TICKET_ID}"
-WORKER_IMAGE="${FACTORY_WORKER_IMAGE:-node:20-slim}"
+WORKER_IMAGE="${FACTORY_WORKER_IMAGE:-node:24-slim}"
 WORKER_ENTRY="${FACTORY_ROOT}/scripts/worker-entry.sh"
 
 if [[ ! -x "${WORKER_ENTRY}" ]]; then
@@ -88,6 +88,7 @@ DOCKER_COMMON_ARGS=(
   --memory-swap="${MAX_MEMORY}"
   --security-opt="no-new-privileges:true"
   -e "STALL_TIMEOUT_SEC=${STALL_TIMEOUT_SEC}"
+  -e "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1"
   -v "${TARGET_DIR}:/workspace:rw"
   -v "${FACTORY_ROOT}/factory/locked_evals:/workspace/locked_evals:ro"
   -v "${FACTORY_ROOT}/factory/skills:/workspace/skills:ro"
