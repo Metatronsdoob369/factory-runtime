@@ -139,7 +139,14 @@ export class ReviewConvergenceHarness {
           return false;
         }
 
-        this.invokeBuilderFix(round, "Acceptance or locked oracle checks failed. Inspect factory/04_proof logs.");
+        const evalLogPath = path.join(this.proofDir, evalOk ? "locked_oracle.log" : "ticket_evals.log");
+        const evalTail = fs.existsSync(evalLogPath)
+          ? fs.readFileSync(evalLogPath, "utf-8").split("\n").slice(-45).join("\n")
+          : "";
+        this.invokeBuilderFix(
+          round,
+          `Acceptance or locked oracle checks failed (lockedOracle=${oracleOk}, ticketEvals=${evalOk}).\n\n--- FAILURE LOG TAIL (${evalLogPath}) ---\n${evalTail}`
+        );
         state.currentRound++;
         this.saveState(state);
         continue;
@@ -331,11 +338,17 @@ export class ReviewConvergenceHarness {
     const reviewRules = fs.existsSync(this.reviewContractPath)
       ? fs.readFileSync(this.reviewContractPath, "utf-8")
       : "";
+    const rdPath = path.join(this.ticketDir, "rd.md");
+    const ticketRd = fs.existsSync(rdPath)
+      ? fs.readFileSync(rdPath, "utf-8").slice(0, 24_000)
+      : "";
     const prompt = [
-      `Review Round ${round} diff for ticket ${this.ticketId} strictly under REVIEW.md.`,
+      `Review Round ${round} diff for ticket ${this.ticketId} strictly under REVIEW.md and the ticket's RD.md below.`,
+      `IMPORTANT: Ticket evals (run_evals.sh) and locked oracle ALREADY PASSED before this review. Never flag behavior explicitly mandated by RD.md as a defect.`,
       `Return ONLY a valid JSON array of ReviewFinding objects: [{"severity":"CRITICAL"|"REGRESSION"|"NIT"|"PRE_EXISTING","file":"...","line":1,"bugClass":"...","description":"..."}].`,
       `Return [] if there are no findings.`,
       "",
+      ...(ticketRd ? ["--- BEGIN TICKET RD.MD ---", ticketRd, "--- END TICKET RD.MD ---", ""] : []),
       "--- BEGIN GIT DIFF ---",
       diffText.slice(0, 120_000),
       "--- END GIT DIFF ---",

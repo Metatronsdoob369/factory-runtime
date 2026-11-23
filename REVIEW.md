@@ -31,3 +31,4 @@ Automated convergence alone (`Tier 1`) cannot auto-merge changes touching:
 - Rule 2026-11-12: Separate machine-parsed convergence state (`state.json`) from human-readable status summaries (`state.md`).
 - Rule 2026-11-12: For Blender, GLB, STL, and MP4 deliverables, an exit code of 0 from a build script is insufficient—require a fresh-process `verify_artifact_gate.py` JSON receipt with `passed: true`.
 - Rule 2026-11-14 (Exit Code Integrity) — CLI/health probes MUST exit 1 when status !== 'healthy' or circuitOpen; hardcoding process.exit(0) on degraded is [BLOCKING: CRITICAL BUG].
+- Rule 2026-11-23 (Spec-Grounded Review) — Adversarial review passes MUST receive the ticket's `rd.md` alongside the diff; never demand behavioral changes that contradict explicit `rd.md` requirements or passing `run_evals.sh` fixtures.
