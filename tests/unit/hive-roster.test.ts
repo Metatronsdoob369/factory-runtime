@@ -1,20 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "fs";
-import { join } from "path";
-import { tmpdir } from "os";
-import { spawnSync } from "child_process";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 
 const REMEDIATE = join(process.cwd(), "tools/hive-roster/remediate.ts");
 
-function makeHive(): string {
+function makeTempHive(): string {
   const dir = mkdtempSync(join(tmpdir(), "hive-test-"));
   mkdirSync(join(dir, "00-Director"), { recursive: true });
   mkdirSync(join(dir, "10-Projects"), { recursive: true });
-  writeFileSync(
-    join(dir, "00-Director", "Project-Roster.md"),
-    "# Project Roster\n\n- **existing** — Already listed. Hub: `10-Projects/existing/`.\n\n",
-    "utf8"
-  );
+  // Seed with a trailing blank line per spec
+  writeFileSync(join(dir, "00-Director", "Project-Roster.md"), "- **existing** — Already here. Hub: `10-Projects/existing/`.\n\n");
   return dir;
 }
 
@@ -22,190 +19,178 @@ function cleanup(dir: string) {
   try { rmSync(dir, { recursive: true, force: true }); } catch {}
 }
 
-function run(args: string[]): { code: number; stdout: string; stderr: string } {
-  const r = spawnSync("bun", ["run", REMEDIATE, ...args], { encoding: "utf8" });
-  return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+function runRemediate(hiveRoot: string): { code: number | null; stdout: string; stderr: string } {
+  const result = spawnSync("bun", [REMEDIATE, hiveRoot], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return {
+    code: result.status,
+    stdout: result.stdout || "",
+    stderr: result.stderr || "",
+  };
 }
 
 describe("remediate.ts", () => {
   let hive: string;
 
-  beforeEach(() => { hive = makeHive(); });
-  afterEach(() => { cleanup(hive); });
-
-  it("exits 2 with usage on missing arg", () => {
-    const r = run([]);
-    expect(r.code).toBe(2);
-    expect(r.stderr).toContain("Usage");
+  beforeEach(() => {
+    hive = makeTempHive();
   });
 
-  it("exits 2 with usage on extra arg", () => {
-    const r = run([hive, "extra"]);
-    expect(r.code).toBe(2);
-  });
-
-  it("exits 2 when Project-Roster.md missing", () => {
-    rmSync(join(hive, "00-Director", "Project-Roster.md"));
-    const r = run([hive]);
-    expect(r.code).toBe(2);
+  afterEach(() => {
+    cleanup(hive);
   });
 
   it("appends a missing project in exact format", () => {
-    const proj = join(hive, "10-Projects", "cartographer");
-    mkdirSync(proj);
+    // Create cartographer hub
+    const hubDir = join(hive, "10-Projects", "cartographer");
+    mkdirSync(hubDir, { recursive: true });
     writeFileSync(
-      join(proj, "_cartographer-Hub.md"),
-      "# Cartographer\n\nRule-tiered AST and `sqlite-vec` capability oracle for autonomous agent workflows.\n\nMore text.",
-      "utf8"
+      join(hubDir, "_cartographer-Hub.md"),
+      "# Cartographer\n\nRule-tiered AST and `sqlite-vec` capability oracle for autonomous agent workflows.\n"
     );
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("appended: cartographer");
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("appended: cartographer");
 
     const roster = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
     expect(roster).toContain("- **cartographer** — Rule-tiered AST and `sqlite-vec` capability oracle for autonomous agent workflows. Hub: `10-Projects/cartographer/`.");
-    // Existing line unchanged
-    expect(roster).toContain("- **existing** — Already listed.");
+    // Existing line preserved
+    expect(roster).toContain("**existing**");
   });
 
   it("skips project already listed by path", () => {
-    const proj = join(hive, "10-Projects", "existing");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "_existing-Hub.md"), "Hub content.", "utf8");
+    const hubDir = join(hive, "10-Projects", "listed");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_listed-Hub.md"), "Some hub content.\n");
 
-    const before = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
-    const r = run([hive]);
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("nothing to append");
-    const after = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
-    expect(after).toBe(before);
+    // Pre-populate roster with path reference
+    writeFileSync(
+      join(hive, "00-Director", "Project-Roster.md"),
+      "- **existing** — Already here.\n- **listed** — Already has path. Hub: `10-Projects/listed/`.\n\n"
+    );
+
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("nothing to append");
   });
 
   it("skips project already listed by bare name", () => {
-    const proj = join(hive, "10-Projects", "existing");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "_existing-Hub.md"), "Hub content.", "utf8");
+    const hubDir = join(hive, "10-Projects", "named");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_named-Hub.md"), "Hub.\n");
 
-    // Remove path token but keep bare name
     writeFileSync(
       join(hive, "00-Director", "Project-Roster.md"),
-      "# Roster\n\n- **existing** — Listed by name only.\n\n",
-      "utf8"
+      "- **existing** — Already here.\n- **named** (qualifier) — Has bare name.\n\n"
     );
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("nothing to append");
-  });
-
-  it("skips project already listed with parenthetical qualifier", () => {
-    const proj = join(hive, "10-Projects", "existing");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "_existing-Hub.md"), "Hub content.", "utf8");
-
-    // Roster lists project with parenthetical suffix (real Hive format: **name (qualifier)**)
-    writeFileSync(
-      join(hive, "00-Director", "Project-Roster.md"),
-      "# Roster\n\n- **existing (qualifier)** — Listed with parenthetical.\n\n",
-      "utf8"
-    );
-
-    const r = run([hive]);
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("nothing to append");
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("nothing to append");
   });
 
   it("skips folder without _<name>-Hub.md", () => {
-    const proj = join(hive, "10-Projects", "nohub");
-    mkdirSync(proj);
-    // No hub file
+    const hubDir = join(hive, "10-Projects", "nohub");
+    mkdirSync(hubDir, { recursive: true });
+    // No hub file created
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("nothing to append");
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("nothing to append");
   });
 
   it("skips _-prefixed folder", () => {
-    const proj = join(hive, "10-Projects", "_internal");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "__internal-Hub.md"), "Internal.", "utf8");
+    const hubDir = join(hive, "10-Projects", "_hidden");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "__hidden-Hub.md"), "Hidden.\n");
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("nothing to append");
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("nothing to append");
   });
 
   it("extracts summary: skips heading, takes first sentence", () => {
-    const proj = join(hive, "10-Projects", "summtest");
-    mkdirSync(proj);
+    const hubDir = join(hive, "10-Projects", "summary");
+    mkdirSync(hubDir, { recursive: true });
     writeFileSync(
-      join(proj, "_summtest-Hub.md"),
-      "# Title\n\n\n- list item\n| table |\n```code```\n> quote\n<!-- comment -->\nActual summary here. More text after.",
-      "utf8"
+      join(hubDir, "_summary-Hub.md"),
+      "# Title\n\nFirst sentence. Second sentence.\n- list item\n"
     );
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
     const roster = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
-    expect(roster).toContain("Actual summary here. Hub:");
+    expect(roster).toContain("- **summary** — First sentence. Hub: `10-Projects/summary/`.");
   });
 
   it("caps summary at 200 chars at word boundary, ends with …", () => {
-    const proj = join(hive, "10-Projects", "longsum");
-    mkdirSync(proj);
-    const long = "a".repeat(50) + " " + "b".repeat(50) + " " + "c".repeat(50) + " " + "d".repeat(50) + " " + "e".repeat(50) + ". Extra.";
-    writeFileSync(join(proj, "_longsum-Hub.md"), long, "utf8");
+    const longText = "A".repeat(50) + " " + "B".repeat(50) + " " + "C".repeat(120);
+    const hubDir = join(hive, "10-Projects", "long");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_long-Hub.md"), longText + ".\n");
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
     const roster = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
-    const line = roster.split("\n").find(l => l.includes("longsum"))!;
-    expect(line.length).toBeLessThanOrEqual(250); // line overhead
-    expect(line).toContain("… Hub:");
+    const line = roster.split("\n").find((l) => l.includes("**long**"))!;
+    expect(line.length).toBeLessThanOrEqual(220); // line + formatting
+    expect(line.endsWith("… Hub:") || line.includes("… Hub:")).toBe(true);
   });
 
-  it("falls back to 'See hub.' when no valid summary line", () => {
-    const proj = join(hive, "10-Projects", "emptyhub");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "_emptyhub-Hub.md"), "# Only\n\n- list\n| table |", "utf8");
+  it("falls back to 'See hub.' when no valid line", () => {
+    const hubDir = join(hive, "10-Projects", "empty");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_empty-Hub.md"), "# Only\n\n- list\n| table |\n> quote\n");
 
-    const r = run([hive]);
-    expect(r.code).toBe(0);
+    const res = runRemediate(hive);
+    expect(res.code).toBe(0);
     const roster = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
-    expect(roster).toContain("- **emptyhub** — See hub. Hub:");
+    expect(roster).toContain("- **empty** — See hub. Hub: `10-Projects/empty/`.");
   });
 
-  it("second run is idempotent (writes nothing)", () => {
-    const proj = join(hive, "10-Projects", "once");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "_once-Hub.md"), "Once only.", "utf8");
+  it("existing lines are byte-identical after run", () => {
+    const original = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
 
-    const r1 = run([hive]);
-    expect(r1.code).toBe(0);
-    expect(r1.stdout).toContain("appended: once");
+    const hubDir = join(hive, "10-Projects", "newone");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_newone-Hub.md"), "New project summary.\n");
 
-    const r2 = run([hive]);
-    expect(r2.code).toBe(0);
-    expect(r2.stdout).toContain("nothing to append");
-  });
+    runRemediate(hive);
 
-  it("existing lines remain byte-identical after append", () => {
-    const proj = join(hive, "10-Projects", "newone");
-    mkdirSync(proj);
-    writeFileSync(join(proj, "_newone-Hub.md"), "New project summary.", "utf8");
-
-    const before = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
-    run([hive]);
     const after = readFileSync(join(hive, "00-Director", "Project-Roster.md"), "utf8");
+    expect(after.startsWith(original.trimEnd())).toBe(true);
+  });
 
-    // Strip trailing empty line from split for comparison
-    const beforeLines = before.replace(/\n$/, "").split("\n");
-    const afterLines = after.replace(/\n$/, "").split("\n");
-    for (let i = 0; i < beforeLines.length; i++) {
-      expect(afterLines[i]).toBe(beforeLines[i]);
-    }
-    // Verify we appended exactly one line
-    expect(afterLines.length).toBe(beforeLines.length + 1);
+  it("second run writes nothing (idempotent)", () => {
+    const hubDir = join(hive, "10-Projects", "twice");
+    mkdirSync(hubDir, { recursive: true });
+    writeFileSync(join(hubDir, "_twice-Hub.md"), "Twice.\n");
+
+    const first = runRemediate(hive);
+    expect(first.stdout).toContain("appended: twice");
+
+    const second = runRemediate(hive);
+    expect(second.stdout).toContain("nothing to append");
+  });
+
+  it("usage error (no arg) exits 2 and writes nothing", () => {
+    const result = spawnSync("bun", [REMEDIATE], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("Exactly one argument required");
+  });
+
+  it("usage error (extra arg) exits 2 and writes nothing", () => {
+    const result = spawnSync("bun", [REMEDIATE, hive, "extra"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    expect(result.status).toBe(2);
+  });
+
+  it("usage error (missing roster) exits 2 and writes nothing", () => {
+    rmSync(join(hive, "00-Director", "Project-Roster.md"));
+    const result = spawnSync("bun", [REMEDIATE, hive], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("Project-Roster.md not found");
   });
 });

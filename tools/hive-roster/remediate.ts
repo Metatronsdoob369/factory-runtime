@@ -1,20 +1,29 @@
 #!/usr/bin/env bun
 /**
  * TKT-002: SCRIBE Deterministic Roster Remediation
- * Appends missing 10-Projects hub lines to 00-Director/Project-Roster.md
+ * Appends a roster line to Hive's 00-Director/Project-Roster.md for every
+ * 10-Projects hub missing from it — deterministically, append-only.
+ *
  * Usage: bun tools/hive-roster/remediate.ts <hive-root>
+ *
+ * Exit codes:
+ *   0 - success (including no-op)
+ *   2 - usage / validation error (missing/extra arg, invalid root)
+ *   1 - I/O or unexpected error
  */
 
-import { readFileSync, writeFileSync, renameSync, existsSync, readdirSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { tmpdir } from "node:os";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  mkdtempSync,
+  rmSync,
+} from "node:fs";
+import { join, dirname } from "node:path";
 
 const USAGE = "Usage: bun tools/hive-roster/remediate.ts <hive-root>";
-
-interface ProjectInfo {
-  name: string;
-  hubPath: string;
-}
 
 function exitUsage(message: string): never {
   console.error(message);
@@ -22,192 +31,151 @@ function exitUsage(message: string): never {
   process.exit(2);
 }
 
-function isValidHiveRoot(root: string): boolean {
-  return existsSync(join(root, "00-Director", "Project-Roster.md"));
-}
-
-function findProjectsWithHubs(root: string): ProjectInfo[] {
-  const projectsDir = join(root, "10-Projects");
-  if (!existsSync(projectsDir)) return [];
-
-  const entries = readdirSync(projectsDir);
-  const projects: ProjectInfo[] = [];
-
-  for (const entry of entries) {
-    // Skip names starting with _ or .
-    if (entry.startsWith("_") || entry.startsWith(".")) continue;
-
-    const projectPath = join(projectsDir, entry);
-    try {
-      if (!statSync(projectPath).isDirectory()) continue;
-    } catch {
-      continue;
-    }
-
-    const hubFile = `_${entry}-Hub.md`;
-    const hubPath = join(projectPath, hubFile);
-    if (existsSync(hubPath)) {
-      projects.push({ name: entry, hubPath });
-    }
-  }
-
-  return projects.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function isAlreadyOnRoster(rosterText: string, name: string): boolean {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // Match **name** or **name<anything until closing **> — roster uses (qualifier), / TGIL, etc.
-  const re = new RegExp(`\\*\\*${escaped}[^*]*\\*\\*`, "i");
-  return re.test(rosterText) || rosterText.toLowerCase().includes(`10-projects/${name.toLowerCase()}/`);
-}
-
 function extractSummary(hubPath: string): string {
-  const content = readFileSync(hubPath, "utf-8");
+  if (!existsSync(hubPath)) return "See hub.";
+  const content = readFileSync(hubPath, "utf8");
   const lines = content.split(/\r?\n/);
 
-  for (const line of lines) {
-    const trimmed = line.trim();
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("#")) continue;
+    if (line.startsWith("-") || line.startsWith("*")) continue;
+    if (line.startsWith("|")) continue;
+    if (line.startsWith("```")) continue;
+    if (line.startsWith(">")) continue;
+    if (line.startsWith("<!--")) continue;
 
-    // Skip blank lines
-    if (!trimmed) continue;
-
-    // Skip headings (#)
-    if (trimmed.startsWith("#")) continue;
-
-    // Skip list items (-, *, +)
-    if (/^[-*+]\s/.test(trimmed)) continue;
-
-    // Skip table rows (|)
-    if (trimmed.startsWith("|")) continue;
-
-    // Skip code fences (```)
-    if (trimmed.startsWith("```")) continue;
-
-    // Skip blockquotes (>)
-    if (trimmed.startsWith(">")) continue;
-
-    // Skip HTML comments (<!--)
-    if (trimmed.startsWith("<!--")) continue;
-
-    // This is a candidate line - extract first sentence
-    let summary = trimmed;
-
-    // Find first sentence end (. followed by space, or end of line)
-    const sentenceMatch = summary.match(/^[^.]*\.(\s|$)/);
-    if (sentenceMatch) {
-      summary = summary.substring(0, sentenceMatch.index! + sentenceMatch[0].length - (sentenceMatch[1] ? 0 : 1));
+    // Collapse whitespace, take up to first sentence end (. followed by space) or EOL
+    let summary = line.replace(/\s+/g, " ");
+    const dotIdx = summary.indexOf(". ");
+    if (dotIdx !== -1) {
+      summary = summary.slice(0, dotIdx + 1).trimEnd();
     }
-
-    // Collapse whitespace
-    summary = summary.replace(/\s+/g, " ").trim();
-
-    // Cap at 200 characters, cut at word boundary
+    // Cap at 200 chars, cut at word boundary
     if (summary.length > 200) {
-      summary = summary.substring(0, 197);
-      // Cut at last space to get word boundary
+      summary = summary.slice(0, 197);
       const lastSpace = summary.lastIndexOf(" ");
-      if (lastSpace > 0) {
-        summary = summary.substring(0, lastSpace);
-      }
+      if (lastSpace > 0) summary = summary.slice(0, lastSpace);
       summary = summary.trimEnd() + "…";
     }
-
-    // Ensure it ends with . or …
     if (!summary.endsWith(".") && !summary.endsWith("…")) {
       summary += ".";
     }
-
     return summary;
   }
-
   return "See hub.";
+}
+
+function findMissingProjects(
+  hiveRoot: string,
+  rosterText: string
+): Array<{ name: string; hubPath: string }> {
+  const projectsDir = join(hiveRoot, "10-Projects");
+  if (!existsSync(projectsDir)) return [];
+
+  const entries = readdirSync(projectsDir, { withFileTypes: true });
+  const missing: Array<{ name: string; hubPath: string }> = [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const name = entry.name;
+    if (name.startsWith("_") || name.startsWith(".")) continue;
+
+    const hubPath = join(projectsDir, name, `_${name}-Hub.md`);
+    if (!existsSync(hubPath)) continue;
+
+    const pathRef = `10-Projects/${name}/`;
+    const nameRef = name.toLowerCase();
+    const rosterLower = rosterText.toLowerCase();
+
+    if (rosterLower.includes(pathRef.toLowerCase()) || rosterLower.includes(nameRef)) {
+      continue;
+    }
+
+    missing.push({ name, hubPath });
+  }
+
+  return missing.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function buildRosterLine(name: string, summary: string): string {
   return `- **${name}** — ${summary} Hub: \`10-Projects/${name}/\`.`;
 }
 
-function remediate(hiveRoot: string): number {
-  const rosterPath = join(hiveRoot, "00-Director", "Project-Roster.md");
-
-  if (!existsSync(rosterPath)) {
-    exitUsage(`Project-Roster.md not found at ${rosterPath}`);
-  }
-
-  const rosterContent = readFileSync(rosterPath, "utf-8");
-  const projects = findProjectsWithHubs(hiveRoot);
-
-  const toAppend: string[] = [];
-
-  for (const project of projects) {
-    if (isAlreadyOnRoster(rosterContent, project.name)) continue;
-
-    const summary = extractSummary(project.hubPath);
-    const line = buildRosterLine(project.name, summary);
-    toAppend.push(line);
-  }
-
-  if (toAppend.length === 0) {
-    console.log("nothing to append");
-    return 0;
-  }
-
-  // Append lines after existing content
-  // The roster currently ends with a blank line; preserve it
-  let newContent = rosterContent;
-  if (!newContent.endsWith("\n")) {
-    newContent += "\n";
-  }
-
-  for (const line of toAppend) {
-    newContent += line + "\n";
-    console.log(`appended: ${line.split("**")[1].split("**")[0]}`);
-  }
-
-  // Write to temp file in 00-Director/, then rename
-  const directorDir = join(hiveRoot, "00-Director");
-  const tmpFile = join(directorDir, `.roster-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`);
-
-  try {
-    writeFileSync(tmpFile, newContent, "utf-8");
-    renameSync(tmpFile, rosterPath);
-  } catch (err) {
-    // Clean up temp file on error
-    try {
-      if (existsSync(tmpFile)) {
-        require("node:fs").unlinkSync(tmpFile);
-      }
-    } catch {}
-    throw err;
-  }
-
-  return 0;
-}
-
-function main() {
+async function main() {
   const args = process.argv.slice(2);
-
   if (args.length !== 1) {
-    exitUsage("Exactly one argument required: the Hive root path");
+    exitUsage("Exactly one argument required: the Hive root path.");
   }
 
-  const hiveRoot = resolve(args[0]);
+  const hiveRoot = args[0];
+  if (!hiveRoot || typeof hiveRoot !== "string") {
+    exitUsage("Hive root must be a non-empty string path.");
+  }
 
   if (!existsSync(hiveRoot)) {
     exitUsage(`Hive root does not exist: ${hiveRoot}`);
   }
 
-  if (!isValidHiveRoot(hiveRoot)) {
-    exitUsage(`Not a valid Hive root (missing 00-Director/Project-Roster.md): ${hiveRoot}`);
+  const rosterPath = join(hiveRoot, "00-Director", "Project-Roster.md");
+  if (!existsSync(rosterPath)) {
+    exitUsage(`Project-Roster.md not found at: ${rosterPath}`);
   }
 
+  let rosterText: string;
   try {
-    const exitCode = remediate(hiveRoot);
-    process.exit(exitCode);
+    rosterText = readFileSync(rosterPath, "utf8");
   } catch (err) {
-    console.error(`Error: ${(err as Error).message}`);
+    console.error(`Failed to read roster: ${(err as Error).message}`);
     process.exit(1);
   }
+
+  const missing = findMissingProjects(hiveRoot, rosterText);
+  if (missing.length === 0) {
+    console.log("nothing to append");
+    process.exit(0);
+  }
+
+  // Build new lines
+  const newLines: string[] = [];
+  for (const { name, hubPath } of missing) {
+    const summary = extractSummary(hubPath);
+    const line = buildRosterLine(name, summary);
+    newLines.push(line);
+    console.log(`appended: ${name}`);
+  }
+
+  // Ensure roster ends with a trailing newline, then append
+  let newContent = rosterText;
+  if (!newContent.endsWith("\n")) {
+    newContent += "\n";
+  }
+  newContent += newLines.join("\n") + "\n";
+
+  // Atomic write via temp file in same directory, then rename
+  const dir = dirname(rosterPath);
+  let tmpDir: string;
+  let tmpFile: string;
+  try {
+    tmpDir = mkdtempSync(join(dir, ".remediate-"));
+    tmpFile = join(tmpDir, "Project-Roster.md");
+    writeFileSync(tmpFile, newContent, "utf8");
+    renameSync(tmpFile, rosterPath);
+    rmSync(tmpDir, { recursive: true, force: true });
+  } catch (err) {
+    console.error(`Failed to write roster: ${(err as Error).message}`);
+    // Best-effort cleanup
+    try {
+      if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+    process.exit(1);
+  }
+
+  process.exit(0);
 }
 
-main();
+main().catch((err) => {
+  console.error(`Unexpected error: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});
