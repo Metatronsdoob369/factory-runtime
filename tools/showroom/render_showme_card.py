@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """
-Render a crisp, high-contrast 1280x720 visual Show-Me card PNG for non-visual
-(CLI / backend / data) factory tickets so the operator sees tangible BEFORE -> AFTER
-live proof at a glance on both Telegram and the Factory Showroom tab — never raw log walls.
+Render a crisp, high-contrast 1280x720 visual Show-Me card PNG for Factory Showroom
+(http://127.0.0.1:8795) and Telegram DM pings.
+
+Supports three modes automatically from the JSON payload:
+  1. Single visual hero (`imagePath`): frames a real Playwright UI screenshot, Blender/CAD
+     render, or video frame cleanly inside the 1280x720 Showroom header/footer frame.
+  2. Visual Before -> After (`beforeImagePath` + `afterImagePath`): stitches two real
+     screenshots/renders side-by-side inside labeled panels.
+  3. Text Before -> After (`beforeText` + `afterText`): renders crisp side-by-side cards
+     for CLI / backend / enforceable-rules tickets with no visual surface.
 """
 
 import argparse
 import json
 import os
 import textwrap
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 def load_font(size: int, bold: bool = False, mono: bool = False):
@@ -48,6 +55,17 @@ def draw_wrapped(draw, text: str, x: int, y: int, font, fill, max_chars: int, li
     return cur_y
 
 
+def paste_contained(canvas: Image.Image, img_path: str, box: tuple[int, int, int, int]):
+    x0, y0, x1, y1 = box
+    bw, bh = x1 - x0, y1 - y0
+    with Image.open(img_path) as raw:
+        im = ImageOps.exif_transpose(raw).convert("RGB")
+        im.thumbnail((bw, bh), Image.Resampling.LANCZOS)
+        px = x0 + (bw - im.width) // 2
+        py = y0 + (bh - im.height) // 2
+        canvas.paste(im, (px, py))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True, help="Path to JSON payload")
@@ -79,7 +97,6 @@ def main():
     headline = str(data.get("headline", "Completed leg of work"))
     goal_line = str(data.get("goalImpact", ""))
 
-    # Ticket pill + status pill
     draw.rounded_rectangle([36, 22, 168, 54], radius=8, fill=(37, 99, 235))
     draw.text((52, 28), ticket_id, font=f_badge, fill=(255, 255, 255))
 
@@ -101,40 +118,39 @@ def main():
     draw.text((186, 24), title_fit, font=f_title, fill=(248, 250, 252))
     draw.text((36, 74), goal_fit, font=f_sub, fill=(148, 163, 184))
 
-    # Two side-by-side panels: BEFORE (left) and AFTER / LIVE WORKING (right)
-    left_box = (36, 142, 622, 646)
-    right_box = (658, 142, 1244, 646)
+    before_img = data.get("beforeImagePath")
+    after_img = data.get("afterImagePath")
+    hero_img = data.get("imagePath")
 
-    draw.rounded_rectangle(left_box, radius=12, fill=(21, 25, 34), outline=(51, 65, 85), width=2)
-    draw.rounded_rectangle(right_box, radius=12, fill=(18, 30, 28), outline=(34, 197, 94), width=2)
+    if before_img and after_img and os.path.exists(before_img) and os.path.exists(after_img):
+        # Mode 2: Side-by-side visual Before -> After screenshots/renders
+        left_box = (36, 142, 622, 646)
+        right_box = (658, 142, 1244, 646)
+        draw.rounded_rectangle(left_box, radius=12, fill=(21, 25, 34), outline=(51, 65, 85), width=2)
+        draw.rounded_rectangle(right_box, radius=12, fill=(18, 30, 28), outline=(34, 197, 94), width=2)
+        draw.text((56, 156), data.get("beforeTitle", "BEFORE"), font=f_sec, fill=(148, 163, 184))
+        draw.text((678, 156), data.get("afterTitle", "AFTER — LIVE VISUAL PROOF"), font=f_sec, fill=(74, 222, 128))
+        paste_contained(img, before_img, (48, 190, 610, 634))
+        paste_contained(img, after_img, (670, 190, 1232, 634))
+    elif hero_img and os.path.exists(hero_img):
+        # Mode 1: Full-width visual proof frame (UI screenshot, Blender/CAD render, video frame)
+        hero_box = (36, 138, 1244, 648)
+        draw.rounded_rectangle(hero_box, radius=12, fill=(18, 24, 32), outline=(34, 197, 94), width=2)
+        paste_contained(img, hero_img, (48, 148, 1232, 638))
+    else:
+        # Mode 3: Text Before -> After (CLI / backend / enforceable rules)
+        left_box = (36, 142, 622, 646)
+        right_box = (658, 142, 1244, 646)
+        draw.rounded_rectangle(left_box, radius=12, fill=(21, 25, 34), outline=(51, 65, 85), width=2)
+        draw.rounded_rectangle(right_box, radius=12, fill=(18, 30, 28), outline=(34, 197, 94), width=2)
 
-    draw.text((56, 158), data.get("beforeTitle", "BEFORE / INPUT"), font=f_sec, fill=(148, 163, 184))
-    draw.line([(56, 186), (602, 186)], fill=(45, 55, 72), width=1)
-    draw_wrapped(
-        draw,
-        data.get("beforeText", ""),
-        56,
-        202,
-        f_mono,
-        (203, 213, 225),
-        max_chars=54,
-        line_h=24,
-        max_lines=17,
-    )
+        draw.text((56, 158), data.get("beforeTitle", "BEFORE / INPUT"), font=f_sec, fill=(148, 163, 184))
+        draw.line([(56, 186), (602, 186)], fill=(45, 55, 72), width=1)
+        draw_wrapped(draw, data.get("beforeText", ""), 56, 202, f_mono, (203, 213, 225), max_chars=54, line_h=24, max_lines=17)
 
-    draw.text((678, 158), data.get("afterTitle", "LIVE RESULT (VERIFIED NOW)"), font=f_sec, fill=(74, 222, 128))
-    draw.line([(678, 186), (1224, 186)], fill=(30, 70, 56), width=1)
-    draw_wrapped(
-        draw,
-        data.get("afterText", ""),
-        678,
-        202,
-        f_mono,
-        (220, 252, 231),
-        max_chars=54,
-        line_h=24,
-        max_lines=17,
-    )
+        draw.text((678, 158), data.get("afterTitle", "LIVE RESULT (VERIFIED NOW)"), font=f_sec, fill=(74, 222, 128))
+        draw.line([(678, 186), (1224, 186)], fill=(30, 70, 56), width=1)
+        draw_wrapped(draw, data.get("afterText", ""), 678, 202, f_mono, (220, 252, 231), max_chars=54, line_h=24, max_lines=17)
 
     # Footer bar
     draw.rectangle([0, 668, W, H], fill=(22, 27, 36))

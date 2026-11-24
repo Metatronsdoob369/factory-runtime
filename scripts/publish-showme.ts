@@ -36,21 +36,27 @@ function parseFrontmatter(rdPath: string): { riskTier: string; objective: string
   return { riskTier: risk, objective: obj };
 }
 
-function findFirstImage(dir: string): string | null {
-  if (!fs.existsSync(dir)) return null;
-  const preferred = ["showme.png", "after.png", "proof_sheet.png", "preview.png"];
+function findVisualProof(dir: string): { beforeImg?: string; afterImg?: string; heroImg?: string } {
+  if (!fs.existsSync(dir)) return {};
+  const beforePng = path.join(dir, "before.png");
+  const afterPng = path.join(dir, "after.png");
+  if (fs.existsSync(beforePng) && fs.statSync(beforePng).size > 0 && fs.existsSync(afterPng) && fs.statSync(afterPng).size > 0) {
+    return { beforeImg: beforePng, afterImg: afterPng };
+  }
+  const preferred = ["screenshot.png", "render.png", "preview.png", "proof_sheet.png", "after.png", "frame.png"];
   for (const name of preferred) {
     const p = path.join(dir, name);
-    if (fs.existsSync(p) && fs.statSync(p).size > 0) return p;
+    if (fs.existsSync(p) && fs.statSync(p).size > 0) return { heroImg: p };
   }
   const entries = fs.readdirSync(dir).sort();
   for (const e of entries) {
+    if (e === "showme.png") continue;
     if (/\.(png|jpg|jpeg|webp)$/i.test(e)) {
       const p = path.join(dir, e);
-      if (fs.statSync(p).size > 0) return p;
+      if (fs.statSync(p).size > 0) return { heroImg: p };
     }
   }
-  return null;
+  return {};
 }
 
 function main(): void {
@@ -70,7 +76,9 @@ function main(): void {
   const proofDir = path.join(FACTORY_ROOT, "factory", "04_proof", ticketId);
   const demoDir = path.join(proofDir, "demo");
   const manifestPath = path.join(proofDir, "DEMO_MANIFEST.md");
-  const metaPath = path.join(proofDir, "showme.json");
+  const demoMetaPath = path.join(demoDir, "showme.json");
+  const rootMetaPath = path.join(proofDir, "showme.json");
+  const metaPath = fs.existsSync(demoMetaPath) ? demoMetaPath : rootMetaPath;
   const proofPath = path.join(proofDir, "proof.json");
   const rdPath = path.join(FACTORY_ROOT, "specs", "tickets", ticketId, "rd.md");
 
@@ -88,57 +96,59 @@ function main(): void {
       ? manifestMd.split("\n").find((l) => l.trim() && !l.startsWith("#"))?.trim() || "Live before/after demonstration captured below."
       : "Live before/after demonstration captured below.");
 
-  // Pick existing image in demo/ OR render a crisp Before->After visual card PNG
-  let imageAbs = findFirstImage(demoDir);
-  if (!imageAbs) {
-    const outPng = path.join(demoDir, "showme.png");
-    const beforeFile = path.join(demoDir, "before.txt");
-    const afterFile = path.join(demoDir, "after.txt");
-    const diffFile = path.join(demoDir, "live_diff.patch");
-    const logFile = path.join(proofDir, "live_demo.log");
+  // Visual-first: frame real screenshots/renders (side-by-side or hero) into showme.png,
+  // or render a crisp text Before->After card when the ticket has no visual surface.
+  const outPng = path.join(demoDir, "showme.png");
+  const visual = findVisualProof(demoDir);
+  const beforeFile = path.join(demoDir, "before.txt");
+  const afterFile = path.join(demoDir, "after.txt");
+  const diffFile = path.join(demoDir, "live_diff.patch");
+  const logFile = path.join(proofDir, "live_demo.log");
 
-    const beforeText =
-      meta.beforeText ||
-      (fs.existsSync(beforeFile) ? fs.readFileSync(beforeFile, "utf-8") : "Baseline state before running built deliverable.");
-    const afterText =
-      meta.afterText ||
-      (fs.existsSync(afterFile)
-        ? fs.readFileSync(afterFile, "utf-8")
-        : fs.existsSync(diffFile)
-          ? fs.readFileSync(diffFile, "utf-8")
-          : fs.existsSync(logFile)
-            ? fs.readFileSync(logFile, "utf-8")
-            : "Live demonstration executed cleanly.");
+  const beforeText =
+    meta.beforeText ||
+    (fs.existsSync(beforeFile) ? fs.readFileSync(beforeFile, "utf-8") : "Baseline state before running built deliverable.");
+  const afterText =
+    meta.afterText ||
+    (fs.existsSync(afterFile)
+      ? fs.readFileSync(afterFile, "utf-8")
+      : fs.existsSync(diffFile)
+        ? fs.readFileSync(diffFile, "utf-8")
+        : fs.existsSync(logFile)
+          ? fs.readFileSync(logFile, "utf-8")
+          : "Live demonstration executed cleanly.");
 
-    const payloadPath = path.join(demoDir, "_card_payload.json");
-    fs.writeFileSync(
-      payloadPath,
-      JSON.stringify(
-        {
-          ticketId,
-          status: status === "shipped" ? "SHIPPED TO MAIN" : "WAITING FOR YOUR OK",
-          headline,
-          goalImpact,
-          beforeTitle: meta.beforeTitle || "BEFORE / BASELINE",
-          beforeText: beforeText.slice(0, 1200),
-          afterTitle: meta.afterTitle || "LIVE RESULT (VERIFIED NOW)",
-          afterText: afterText.slice(0, 1200),
-          footer: `Factory Showroom: ${SHOWROOM_URL}  |  Inspect & approve in 1 click`,
-        },
-        null,
-        2
-      ),
-      "utf-8"
-    );
+  const payloadPath = path.join(demoDir, "_card_payload.json");
+  fs.writeFileSync(
+    payloadPath,
+    JSON.stringify(
+      {
+        ticketId,
+        status: status === "shipped" ? "SHIPPED TO MAIN" : "WAITING FOR YOUR OK",
+        headline,
+        goalImpact,
+        beforeTitle: meta.beforeTitle || (visual.beforeImg ? "BEFORE" : "BEFORE / BASELINE"),
+        beforeText: beforeText.slice(0, 1200),
+        afterTitle: meta.afterTitle || (visual.afterImg ? "AFTER — LIVE VISUAL PROOF" : "LIVE RESULT (VERIFIED NOW)"),
+        afterText: afterText.slice(0, 1200),
+        beforeImagePath: visual.beforeImg,
+        afterImagePath: visual.afterImg,
+        imagePath: visual.heroImg,
+        footer: `Factory Showroom: ${SHOWROOM_URL}  |  Inspect & approve in 1 click`,
+      },
+      null,
+      2
+    ),
+    "utf-8"
+  );
 
-    const py = fs.existsSync(PIL_PY) ? PIL_PY : "/home/themachinist/.venvs/flyover/bin/python";
-    const ren = run(py, [RENDER_CARD_PY, "--input", payloadPath, "--out", outPng]);
-    if (ren.status !== 0) {
-      console.error(`[SHOWME] Card render failed: ${ren.stderr || ren.stdout}`);
-      process.exit(1);
-    }
-    imageAbs = outPng;
+  const py = fs.existsSync(PIL_PY) ? PIL_PY : "/home/themachinist/.venvs/flyover/bin/python";
+  const ren = run(py, [RENDER_CARD_PY, "--input", payloadPath, "--out", outPng]);
+  if (ren.status !== 0) {
+    console.error(`[SHOWME] Card render failed: ${ren.stderr || ren.stdout}`);
+    process.exit(1);
   }
+  const imageAbs = outPng;
 
   const wtDir = path.join(FACTORY_ROOT, "worktrees", ticketId);
   let filesChanged: string[] = meta.filesChanged || [];
