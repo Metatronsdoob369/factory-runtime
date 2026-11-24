@@ -89,3 +89,8 @@ Throwaway git repos in a temp directory. Accept: one valid appended line; two. R
 1. Install: `cp tools/hive-roster/hive-roster.{service,timer} ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now hive-roster.timer`.
 2. The deploy key is already in place (2026-11-15): `~/.ssh/hive_roster_deploy_ed25519`, fingerprint `SHA256:ht1iJ4iMCy59JAOVQTS2lMTb45AbV0krr1+/syQdTsw`; GitHub deploy key 169961908 "hive-roster runner (Dell t5820-wsl, TKT-003)", read-write, `hive-memory` only. GitHub's host keys are pinned in `~/.ssh/known_hosts` from `gh api meta`. Revoke with `gh repo deploy-key delete 169961908 -R Metatronsdoob369/hive-memory`.
 3. Refresh the factory's GitHub backup from the iMac (bench-agent memo, run order step 1).
+
+## 8. Show-Me Proof Plan (Agreed Before Build)
+- **Format:** Before → After card (`demo/before.txt` + `demo/after.txt` rendered to `demo/showme.png` in Factory Showroom `http://127.0.0.1:8795` + Telegram DM).
+- **What `live_demo.sh` proves live:** Against a hermetic local bare "GitHub" remote + sandboxed copy of `~/Hive` (with 2 simulated uncommitted Dell files and `cartographer` missing from `Project-Roster.md`), run `bash tools/hive-roster/run.sh` live and show: (1) `before.txt` = starting HEAD, missing hub, and 2 dirty Dell files; (2) `after.txt` = real commit pushed to the sandboxed remote touching ONLY `00-Director/Project-Roster.md`, the 2 dirty Dell files still byte-identical & uncommitted, a 2nd idempotent no-op run, AND a live push-rejection rollback confirming `HEAD` and roster restored cleanly to `BASE`.
+- **Approval Gate:** `risk_tier: high` — pauses at `AWAITING_HUMAN_APPROVAL` for operator review before merging to `main`.
