@@ -5,7 +5,11 @@ Compile a routed brief (`factory/01_routing/BRIEF_<TKT_ID>.md`) into an unambigu
 
 ## Required Outputs per Ticket (`specs/tickets/<TKT_ID>/`)
 1. **`rd.md` (Requirements Document)**:
-   - Objective, user/buyer value, exact files or stage directories in scope, explicit non-goals, unit/coordinate conventions (if `spatial-3d`), and Risk Tier.
+   - Objective, user/buyer value, exact files or stage directories in scope, explicit non-goals, unit/coordinate conventions (if `spatial-3d`), Risk Tier, and a **2–3 line `## Show-Me Proof Plan`** agreed before build starts so neither operator nor builder has to guess what the finished card in Showroom (`http://127.0.0.1:8795`) will display:
+     - **CLI / backend / data job**: Before → After card (`demo/before.txt` + `demo/after.txt`) from a live run against a realistic sandboxed input.
+     - **UI / web app**: Live Playwright screenshot (`demo/showme.png`) of the running feature in a real browser.
+     - **API / workflow / daemon**: Before → After card showing a real live request/event trigger and its observable output/state change.
+     - **3D / CAD / Blender / UE5**: Rendered multi-angle proof sheet or close-up (`demo/showme.png`) straight from Blender / `verify_artifact_gate.py`.
 2. **`eval.md` (Acceptance Specification)**:
    - Numbered, binary pass/fail assertions.
    - For `software`: unit/integration assertions, Service-Layer check (`00_smoke_oracle.sh`), and UI screenshot/latency targets if UI-facing.
