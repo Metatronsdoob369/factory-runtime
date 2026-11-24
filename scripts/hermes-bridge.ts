@@ -246,24 +246,43 @@ function updateBoardStatusDone(ticketId: string): void {
   fs.writeFileSync(boardPath, updated.join("\n"), "utf-8");
 }
 
-function runPipeline(ticketId: string, allowAutoShipLowRisk: boolean): void {
+function runPipeline(ticketId: string, allowAutoShipLowRisk: boolean, resumeReview = false): void {
   const riskTier = readRiskTier(ticketId);
   const { taskId, wtDir, prompt } = enqueueTicket(ticketId);
 
-  console.log(`\n[BRIDGE] [1/4] Dispatching Hermes 'builder' inside ${wtDir} (risk_tier=${riskTier})...`);
-  const buildRes = run(
-    "builder",
-    ["chat", "--oneshot", "-Q", "--yolo", "--in", wtDir, "--query-file", "-"],
-    { cwd: wtDir, input: prompt, timeout: 600_000 }
-  );
-  console.log(buildRes.stdout.trim());
-  if (buildRes.stderr?.trim()) console.error(buildRes.stderr.trim());
-  if (buildRes.status !== 0) {
-    if (taskId) {
-      run("hermes", ["kanban", "--board", BOARD_SLUG, "comment", taskId, `builder exited with status ${buildRes.status}`]);
-      run("hermes", ["kanban", "--board", BOARD_SLUG, "block", taskId]);
+  if (!resumeReview) {
+    console.log(`\n[BRIDGE] [1/4] Dispatching Hermes 'builder' inside ${wtDir} (risk_tier=${riskTier})...`);
+    const buildRes = run(
+      "builder",
+      ["chat", "--oneshot", "-Q", "--yolo", "--in", wtDir, "--query-file", "-"],
+      { cwd: wtDir, input: prompt, timeout: 600_000 }
+    );
+    console.log(buildRes.stdout.trim());
+    if (buildRes.stderr?.trim()) console.error(buildRes.stderr.trim());
+    if (buildRes.status !== 0) {
+      const dirty = run("git", ["status", "--porcelain"], { cwd: wtDir }).stdout.trim();
+      if (dirty) {
+        console.warn(`[BRIDGE] Builder exited with status ${buildRes.status}, but worktree has changes — snapshotting WIP commit and handing off to review-loop (--auto-remediate)...`);
+        run("git", ["add", "-A"], { cwd: wtDir });
+        run("git", ["commit", "-m", `wip(${ticketId}): checkpoint after builder exit ${buildRes.status}`], { cwd: wtDir });
+      } else {
+        if (taskId) {
+          run("hermes", ["kanban", "--board", BOARD_SLUG, "comment", taskId, `builder exited with status ${buildRes.status} with no worktree changes`]);
+          run("hermes", ["kanban", "--board", BOARD_SLUG, "block", taskId]);
+        }
+        throw new Error(`Hermes builder failed with status ${buildRes.status}`);
+      }
     }
-    throw new Error(`Hermes builder failed with status ${buildRes.status}`);
+  } else {
+    const dirty = run("git", ["status", "--porcelain"], { cwd: wtDir }).stdout.trim();
+    if (dirty) {
+      console.log(`[BRIDGE] --resume-review: snapshotting uncommitted worktree files on feat/${ticketId} before review-loop...`);
+      run("git", ["add", "-A"], { cwd: wtDir });
+      run("git", ["commit", "-m", `wip(${ticketId}): checkpoint for resumed review-loop`], { cwd: wtDir });
+    }
+    if (taskId) {
+      run("hermes", ["kanban", "--board", BOARD_SLUG, "start", taskId]);
+    }
   }
 
   console.log(`\n[BRIDGE] [2/4] Running review-loop.ts (re-executing live_demo.sh + immutable oracles + Hermes 'reviewer')...`);
@@ -409,7 +428,7 @@ function main(): void {
   if (!cmd || cmd === "--help" || cmd === "-h") {
     console.log("Usage:");
     console.log("  bun scripts/hermes-bridge.ts enqueue <TKT_ID>");
-    console.log("  bun scripts/hermes-bridge.ts run <TKT_ID> [--ship]     # medium/high ALWAYS pause for human approval");
+    console.log("  bun scripts/hermes-bridge.ts run <TKT_ID> [--ship] [--resume-review]  # medium/high ALWAYS pause for human approval");
     console.log("  bun scripts/hermes-bridge.ts inspect <TKT_ID>          # print Live Show-Me Demo packet + diff");
     console.log("  bun scripts/hermes-bridge.ts approve <TKT_ID> [taskId] # operator sign-off -> merge to main");
     console.log("  bun scripts/hermes-bridge.ts status");
@@ -429,7 +448,7 @@ function main(): void {
     return;
   }
   if (cmd === "run") {
-    runPipeline(arg1, rest.includes("--ship"));
+    runPipeline(arg1, rest.includes("--ship"), rest.includes("--resume-review"));
     return;
   }
   if (cmd === "inspect") {
