@@ -294,7 +294,7 @@ function runPipeline(ticketId: string, allowAutoShipLowRisk: boolean, resumeRevi
     [".claude/scripts/review-loop.ts", ticketId, "--auto-remediate"],
     {
       env: { HERMES_REVIEWER: "1", HERMES_BUILDER: "1" },
-      timeout: 600_000,
+      timeout: 1_500_000,
     }
   );
   console.log(revRes.stdout.trim());

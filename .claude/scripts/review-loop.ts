@@ -165,16 +165,22 @@ export class ReviewConvergenceHarness {
         if (!demoResult.passed) {
           this.invokeBuilderFix(
             round,
-            `Live Show-Me Demonstration gate FAILED: ${demoResult.reason}\n\nYou MUST invent a unique, real, live demonstration proving your deliverable works right now (NOT just unit tests):\n1. Create executable ${this.proofDir}/live_demo.sh that writes fresh human-inspectable proof artifact(s) into "$DEMO_OUT_DIR" (e.g. live before/after diff, HTTP trace, screenshot, rendered PNG, live CLI output).\n2. Create ${this.proofDir}/DEMO_MANIFEST.md explaining what unique live demonstration you built and what the human should inspect.\n3. Do NOT touch specs/tickets or factory/locked_evals.`
+            `Live Show-Me Demonstration gate FAILED: ${demoResult.reason}\n\nYou MUST invent a unique, real, live demonstration proving your deliverable works right now (NOT just unit tests):\n1. Create executable ${this.proofDir}/live_demo.sh that writes fresh human-inspectable proof artifact(s) into "$DEMO_OUT_DIR" (e.g. live before/after diff, HTTP trace, screenshot, rendered PNG, live CLI output).\n2. Create ${this.proofDir}/DEMO_MANIFEST.md explaining what unique live demonstration you built and what the human should inspect.\n3. Do NOT touch specs/tickets or factory/locked_evals, and do NOT commit factory/04_proof/ into the git worktree.`
           );
         } else {
           const evalLogPath = path.join(this.proofDir, evalOk ? "locked_oracle.log" : "ticket_evals.log");
           const evalTail = fs.existsSync(evalLogPath)
-            ? fs.readFileSync(evalLogPath, "utf-8").split("\n").slice(-45).join("\n")
+            ? fs.readFileSync(evalLogPath, "utf-8").split("\n").slice(-60).join("\n")
+            : "";
+          const fullDiff = this.captureGitDiff("main...HEAD");
+          console.log(`[REVIEW] Running adversarial root-cause diagnosis on failing evals before dispatching builder...`);
+          const diagFindings = this.runReviewer(fullDiff, round, demoResult, evalTail);
+          const diagBlock = diagFindings.length
+            ? `\n\n--- REVIEWER ROOT-CAUSE DIAGNOSIS ---\n${JSON.stringify(diagFindings, null, 2)}`
             : "";
           this.invokeBuilderFix(
             round,
-            `Acceptance or locked oracle checks failed (lockedOracle=${oracleOk}, ticketEvals=${evalOk}).\n\n--- FAILURE LOG TAIL (${evalLogPath}) ---\n${evalTail}`
+            `Acceptance or locked oracle checks failed (lockedOracle=${oracleOk}, ticketEvals=${evalOk}).\n\n--- FAILURE LOG TAIL (${evalLogPath}) ---\n${evalTail}${diagBlock}`
           );
         }
         state.currentRound++;
@@ -467,7 +473,8 @@ export class ReviewConvergenceHarness {
   private runReviewer(
     diffText: string,
     round: number,
-    demoResult: { passed: boolean; artifacts: string[]; manifestText: string; logText: string }
+    demoResult: { passed: boolean; artifacts: string[]; manifestText: string; logText: string },
+    evalFailureTail?: string
   ): ReviewFinding[] {
     const staticFindings = this.runDeterministicStaticChecks(diffText);
     if (this.options.dryRunReviewer || !diffText.trim()) {
@@ -481,13 +488,17 @@ export class ReviewConvergenceHarness {
     const ticketRd = fs.existsSync(rdPath)
       ? fs.readFileSync(rdPath, "utf-8").slice(0, 24_000)
       : "";
+    const statusLine = evalFailureTail
+      ? `DIAGNOSTIC MODE: Ticket evals FAILED in Round ${round}. Read the FAILURE LOG TAIL and the GIT DIFF carefully to pinpoint EVERY exact bug/line number causing the eval failure (and any other bugs against RD.md) so the builder can fix them cleanly on the next pass.`
+      : `IMPORTANT: Ticket evals (run_evals.sh) and locked oracle ALREADY PASSED before this review. Never flag behavior explicitly mandated by RD.md as a defect.`;
     const prompt = [
       `Review Round ${round} diff for ticket ${this.ticketId} strictly under REVIEW.md and the ticket's RD.md below.`,
-      `IMPORTANT: Ticket evals (run_evals.sh) and locked oracle ALREADY PASSED before this review. Never flag behavior explicitly mandated by RD.md as a defect.`,
+      statusLine,
       `CRITICAL LIVE-DEMO AUDIT: Inspect the worker's Live Show-Me Demonstration (DEMO_MANIFEST.md + harness-reproduced live_demo.log + fresh artifacts). If the demo merely runs unit tests, prints "OK", fakes outputs, or does not uniquely and concretely demonstrate the deliverable functioning live right now, return a CRITICAL finding with bugClass "fake_or_missing_live_demo".`,
       `Return ONLY a valid JSON array of ReviewFinding objects: [{"severity":"CRITICAL"|"REGRESSION"|"NIT"|"PRE_EXISTING","file":"...","line":1,"bugClass":"...","description":"..."}].`,
       `Return [] if there are no findings.`,
       "",
+      ...(evalFailureTail ? ["--- BEGIN EVAL FAILURE LOG TAIL ---", evalFailureTail.slice(0, 8_000), "--- END EVAL FAILURE LOG TAIL ---", ""] : []),
       ...(ticketRd ? ["--- BEGIN TICKET RD.MD ---", ticketRd, "--- END TICKET RD.MD ---", ""] : []),
       ...(demoResult.manifestText
         ? [
@@ -551,7 +562,7 @@ export class ReviewConvergenceHarness {
     const useHermesBuilder =
       process.env.HERMES_BUILDER === "1" || process.env.FACTORY_BUILDER === "hermes";
     console.log(`[BUILDER] Dispatching remediation pass (${useHermesBuilder ? "hermes:builder" : "claude"}) for Round ${round}...`);
-    const instruction = `Ticket ${this.ticketId} failed Round ${round} verification/review:\n${feedback}\n\nFix the root cause strictly inside this worktree without weakening tests, then commit your fix on the current feat branch.`;
+    const instruction = `Ticket ${this.ticketId} failed Round ${round} verification/review:\n${feedback}\n\nFix the root cause strictly inside this worktree without weakening tests, do NOT commit factory/04_proof/ files inside this worktree (keep live_demo.sh and DEMO_MANIFEST.md only at ${this.proofDir}), verify 'bash ${this.ticketDir}/run_evals.sh' passes, then commit your in_scope fix on the current feat branch.`;
     if (useHermesBuilder) {
       spawnSync(
         "builder",
