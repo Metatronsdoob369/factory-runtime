@@ -93,21 +93,34 @@ export class ReviewConvergenceHarness {
       console.log(`[LOOP] Round ${round} of ${state.maxRounds} (Diff scope: ${diffScope})`);
       console.log(`==================================================`);
 
-      // 1. PROVE PHASE: Run immutable locked oracle + ticket run_evals.sh
+      // 1. PROVE PHASE: Run immutable locked oracle + ticket run_evals.sh + mandatory live demo
       state.status = "VERIFYING";
       const oracleOk = this.runScript(this.lockedOraclePath, "locked_oracle");
       const evalScript = path.join(this.ticketDir, "run_evals.sh");
       const missingEvals = !isExecutableFile(evalScript);
       const evalOk = missingEvals ? false : this.runScript(evalScript, "ticket_evals");
+      const requireLiveDemo = !this.options.dryRunReviewer && process.env.SKIP_LIVE_DEMO !== "1";
+      const demoResult = requireLiveDemo
+        ? this.runLiveDemoGate()
+        : { passed: true, reason: "dry-run mode", artifacts: [] as string[], manifestText: "", logText: "" };
       const reviewLoopOnEvalFail: ReviewLoopStatus = missingEvals
         ? "blocked_missing_evals"
         : "ESCALATED";
 
-      this.writeProofManifest(oracleOk, evalOk, diffScope, missingEvals ? "blocked_missing_evals" : state.status);
+      this.writeProofManifest(
+        oracleOk,
+        evalOk,
+        diffScope,
+        missingEvals ? "blocked_missing_evals" : state.status,
+        demoResult.passed,
+        demoResult.artifacts
+      );
 
-      if (!oracleOk || !evalOk) {
+      if (!oracleOk || !evalOk || !demoResult.passed) {
         if (missingEvals) {
           console.error(`[EVAL FAILED] run_evals.sh missing or not executable — fail closed.`);
+        } else if (!demoResult.passed) {
+          console.warn(`[LIVE DEMO FAILED] ${demoResult.reason}`);
         } else {
           console.warn(`[EVAL FAILED] Locked oracle=${oracleOk}, Ticket evals=${evalOk}.`);
         }
@@ -124,40 +137,57 @@ export class ReviewConvergenceHarness {
         if (round >= state.maxRounds || !this.options.autoRemediate) {
           state.status = "ESCALATED";
           this.saveState(state);
-          this.writeProofManifest(oracleOk, evalOk, diffScope, reviewLoopOnEvalFail);
+          this.writeProofManifest(oracleOk, evalOk, diffScope, reviewLoopOnEvalFail, demoResult.passed, demoResult.artifacts);
           this.writeEscalationReport([
             {
               severity: "CRITICAL",
-              file: evalOk ? "factory/locked_evals/00_smoke_oracle.sh" : `specs/tickets/${this.ticketId}/run_evals.sh`,
+              file: !demoResult.passed
+                ? `factory/04_proof/${this.ticketId}/live_demo.sh`
+                : evalOk
+                  ? "factory/locked_evals/00_smoke_oracle.sh"
+                  : `specs/tickets/${this.ticketId}/run_evals.sh`,
               line: 1,
-              bugClass: missingEvals ? "blocked_missing_evals" : "eval_gate_failure",
+              bugClass: missingEvals
+                ? "blocked_missing_evals"
+                : !demoResult.passed
+                  ? "fake_or_missing_live_demo"
+                  : "eval_gate_failure",
               description: missingEvals
                 ? "run_evals.sh missing or not executable; review-loop fails closed."
-                : "Mandatory proof evaluation failed before review pass.",
+                : !demoResult.passed
+                  ? `Live Show-Me Demonstration gate failed: ${demoResult.reason}`
+                  : "Mandatory proof evaluation failed before review pass.",
             },
           ]);
           return false;
         }
 
-        const evalLogPath = path.join(this.proofDir, evalOk ? "locked_oracle.log" : "ticket_evals.log");
-        const evalTail = fs.existsSync(evalLogPath)
-          ? fs.readFileSync(evalLogPath, "utf-8").split("\n").slice(-45).join("\n")
-          : "";
-        this.invokeBuilderFix(
-          round,
-          `Acceptance or locked oracle checks failed (lockedOracle=${oracleOk}, ticketEvals=${evalOk}).\n\n--- FAILURE LOG TAIL (${evalLogPath}) ---\n${evalTail}`
-        );
+        if (!demoResult.passed) {
+          this.invokeBuilderFix(
+            round,
+            `Live Show-Me Demonstration gate FAILED: ${demoResult.reason}\n\nYou MUST invent a unique, real, live demonstration proving your deliverable works right now (NOT just unit tests):\n1. Create executable ${this.proofDir}/live_demo.sh that writes fresh human-inspectable proof artifact(s) into "$DEMO_OUT_DIR" (e.g. live before/after diff, HTTP trace, screenshot, rendered PNG, live CLI output).\n2. Create ${this.proofDir}/DEMO_MANIFEST.md explaining what unique live demonstration you built and what the human should inspect.\n3. Do NOT touch specs/tickets or factory/locked_evals.`
+          );
+        } else {
+          const evalLogPath = path.join(this.proofDir, evalOk ? "locked_oracle.log" : "ticket_evals.log");
+          const evalTail = fs.existsSync(evalLogPath)
+            ? fs.readFileSync(evalLogPath, "utf-8").split("\n").slice(-45).join("\n")
+            : "";
+          this.invokeBuilderFix(
+            round,
+            `Acceptance or locked oracle checks failed (lockedOracle=${oracleOk}, ticketEvals=${evalOk}).\n\n--- FAILURE LOG TAIL (${evalLogPath}) ---\n${evalTail}`
+          );
+        }
         state.currentRound++;
         this.saveState(state);
         continue;
       }
 
-      // 2. REVIEW PHASE: Fresh-context adversarial diff inspection
+      // 2. REVIEW PHASE: Fresh-context adversarial diff inspection (+ live demo anti-theater check)
       state.status = "REVIEWING";
       const diffText = this.captureGitDiff(diffScope);
       fs.writeFileSync(path.join(this.ticketDir, "scratch_diff.patch"), diffText, "utf-8");
 
-      const findings = this.dropFabricatedMissingFindings(this.runReviewer(diffText, round));
+      const findings = this.dropFabricatedMissingFindings(this.runReviewer(diffText, round, demoResult));
       this.logPreExistingFindings(findings.filter((f) => f.severity === "PRE_EXISTING"));
 
       const actionable = findings.filter(
@@ -181,7 +211,7 @@ export class ReviewConvergenceHarness {
         console.log(`[CONVERGENCE ACHIEVED] Zero blocking defects in Round ${round}.`);
         state.status = "CONVERGED";
         this.saveState(state);
-        this.writeProofManifest(true, true, diffScope, state.status);
+        this.writeProofManifest(true, true, diffScope, state.status, demoResult.passed, demoResult.artifacts);
         this.writeScorecard(state, findings);
         return true;
       }
@@ -195,7 +225,7 @@ export class ReviewConvergenceHarness {
         console.error(`[ESCALATED] Stopping at Round ${round} (maxRounds=${state.maxRounds}, autoRemediate=${Boolean(this.options.autoRemediate)}).`);
         state.status = "ESCALATED";
         this.saveState(state);
-        this.writeProofManifest(true, true, diffScope, state.status);
+        this.writeProofManifest(true, true, diffScope, state.status, demoResult.passed, demoResult.artifacts);
         this.writeEscalationReport(newActionable);
         return false;
       }
@@ -329,7 +359,116 @@ export class ReviewConvergenceHarness {
     return findings;
   }
 
-  private runReviewer(diffText: string, round: number): ReviewFinding[] {
+  private runLiveDemoGate(): {
+    passed: boolean;
+    reason: string;
+    artifacts: string[];
+    manifestText: string;
+    logText: string;
+  } {
+    const manifestPath = path.join(this.proofDir, "DEMO_MANIFEST.md");
+    const scriptPath = path.join(this.proofDir, "live_demo.sh");
+    const demoDir = path.join(this.proofDir, "demo");
+    const logPath = path.join(this.proofDir, "live_demo.log");
+
+    if (!fs.existsSync(manifestPath) || fs.statSync(manifestPath).size < 100) {
+      return {
+        passed: false,
+        reason: `Missing or trivial DEMO_MANIFEST.md at ${manifestPath} (>= 100 bytes explaining the unique live demonstration required).`,
+        artifacts: [],
+        manifestText: "",
+        logText: "",
+      };
+    }
+    if (!fs.existsSync(scriptPath)) {
+      return {
+        passed: false,
+        reason: `Missing live_demo.sh at ${scriptPath}. Builder must provide an executable live demonstration script.`,
+        artifacts: [],
+        manifestText: "",
+        logText: "",
+      };
+    }
+    if (!isExecutableFile(scriptPath)) {
+      try {
+        fs.chmodSync(scriptPath, 0o755);
+      } catch {
+        return {
+          passed: false,
+          reason: `live_demo.sh at ${scriptPath} is not executable.`,
+          artifacts: [],
+          manifestText: "",
+          logText: "",
+        };
+      }
+    }
+
+    // Wipe previous demo outputs so stale or pre-baked files cannot pass
+    fs.rmSync(demoDir, { recursive: true, force: true });
+    fs.mkdirSync(demoDir, { recursive: true });
+
+    const startedAt = Date.now() - 1000;
+    const res = spawnSync("bash", [scriptPath], {
+      cwd: this.worktreeDir,
+      env: { ...process.env, DEMO_OUT_DIR: demoDir, FACTORY_ROOT, TICKET_ID: this.ticketId },
+      encoding: "utf-8",
+      timeout: 180_000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const logBody = `# live_demo (${new Date().toISOString()})\nExit: ${res.status}\n\n## STDOUT\n${res.stdout || ""}\n## STDERR\n${res.stderr || ""}\n`;
+    fs.writeFileSync(logPath, logBody, "utf-8");
+
+    if (res.status !== 0) {
+      return {
+        passed: false,
+        reason: `live_demo.sh exited with code ${res.status}. Inspect ${logPath}.`,
+        artifacts: [],
+        manifestText: fs.readFileSync(manifestPath, "utf-8"),
+        logText: logBody,
+      };
+    }
+
+    const freshFiles: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else {
+          const st = fs.statSync(full);
+          if (st.size > 0 && st.mtimeMs >= startedAt) {
+            freshFiles.push(path.relative(this.proofDir, full));
+          }
+        }
+      }
+    };
+    walk(demoDir);
+
+    if (freshFiles.length === 0) {
+      return {
+        passed: false,
+        reason: `live_demo.sh exited 0 but produced ZERO non-empty fresh artifacts inside ${demoDir}.`,
+        artifacts: [],
+        manifestText: fs.readFileSync(manifestPath, "utf-8"),
+        logText: logBody,
+      };
+    }
+
+    console.log(`[LIVE DEMO PASS] Reproduced ${scriptPath} -> ${freshFiles.length} fresh artifact(s): ${freshFiles.join(", ")}`);
+    return {
+      passed: true,
+      reason: "ok",
+      artifacts: freshFiles,
+      manifestText: fs.readFileSync(manifestPath, "utf-8"),
+      logText: logBody,
+    };
+  }
+
+  private runReviewer(
+    diffText: string,
+    round: number,
+    demoResult: { passed: boolean; artifacts: string[]; manifestText: string; logText: string }
+  ): ReviewFinding[] {
     const staticFindings = this.runDeterministicStaticChecks(diffText);
     if (this.options.dryRunReviewer || !diffText.trim()) {
       return staticFindings;
@@ -345,10 +484,24 @@ export class ReviewConvergenceHarness {
     const prompt = [
       `Review Round ${round} diff for ticket ${this.ticketId} strictly under REVIEW.md and the ticket's RD.md below.`,
       `IMPORTANT: Ticket evals (run_evals.sh) and locked oracle ALREADY PASSED before this review. Never flag behavior explicitly mandated by RD.md as a defect.`,
+      `CRITICAL LIVE-DEMO AUDIT: Inspect the worker's Live Show-Me Demonstration (DEMO_MANIFEST.md + harness-reproduced live_demo.log + fresh artifacts). If the demo merely runs unit tests, prints "OK", fakes outputs, or does not uniquely and concretely demonstrate the deliverable functioning live right now, return a CRITICAL finding with bugClass "fake_or_missing_live_demo".`,
       `Return ONLY a valid JSON array of ReviewFinding objects: [{"severity":"CRITICAL"|"REGRESSION"|"NIT"|"PRE_EXISTING","file":"...","line":1,"bugClass":"...","description":"..."}].`,
       `Return [] if there are no findings.`,
       "",
       ...(ticketRd ? ["--- BEGIN TICKET RD.MD ---", ticketRd, "--- END TICKET RD.MD ---", ""] : []),
+      ...(demoResult.manifestText
+        ? [
+            "--- BEGIN WORKER LIVE DEMO MANIFEST ---",
+            demoResult.manifestText.slice(0, 8_000),
+            `Generated fresh demo artifacts: ${demoResult.artifacts.join(", ")}`,
+            "--- END WORKER LIVE DEMO MANIFEST ---",
+            "",
+            "--- BEGIN HARNESS-REPRODUCED LIVE DEMO OUTPUT ---",
+            demoResult.logText.slice(0, 8_000),
+            "--- END HARNESS-REPRODUCED LIVE DEMO OUTPUT ---",
+            "",
+          ]
+        : []),
       "--- BEGIN GIT DIFF ---",
       diffText.slice(0, 120_000),
       "--- END GIT DIFF ---",
@@ -424,7 +577,9 @@ export class ReviewConvergenceHarness {
     oracleOk: boolean,
     evalOk: boolean,
     diffScope: string,
-    reviewLoop: ReviewLoopStatus
+    reviewLoop: ReviewLoopStatus,
+    liveDemoPassed = true,
+    liveDemoArtifacts: string[] = []
   ): void {
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: this.worktreeDir, encoding: "utf-8" });
     const branch = spawnSync("git", ["branch", "--show-current"], { cwd: this.worktreeDir, encoding: "utf-8" });
@@ -437,6 +592,11 @@ export class ReviewConvergenceHarness {
       diffScope,
       lockedOraclePassed: oracleOk,
       ticketEvalsPassed: evalOk,
+      liveDemoPassed,
+      liveDemoManifest: fs.existsSync(path.join(this.proofDir, "DEMO_MANIFEST.md"))
+        ? `factory/04_proof/${this.ticketId}/DEMO_MANIFEST.md`
+        : null,
+      liveDemoArtifacts,
       reviewLoop,
     };
     fs.writeFileSync(path.join(this.proofDir, "proof.json"), JSON.stringify(proof, null, 2), "utf-8");

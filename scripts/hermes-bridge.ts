@@ -5,10 +5,17 @@
  *
  * Bridges specs/tickets/<TKT_ID> to the dedicated Hermes Kanban board
  * (`factory-runtime`) and Hermes specialist profiles (`conductor`, `builder`,
- * `reviewer`), while enforcing all immutable factory_runtime gates:
- *   preflight-ticket -> worktrees/<TKT_ID> -> hermes:builder ->
- *   review-loop (hermes:reviewer + locked_evals + run_evals) ->
- *   ship-ticket.sh -> coverage refresh.
+ * `reviewer`), enforcing ALL immutable factory_runtime gates:
+ *   1. preflight-ticket.ts (fail-closed spec + run_evals.sh check)
+ *   2. Isolated worktree worktrees/<TKT_ID> on feat/<TKT_ID>
+ *   3. hermes:builder implements code + invents a unique Live Show-Me Demonstration
+ *      (factory/04_proof/<TKT_ID>/live_demo.sh + DEMO_MANIFEST.md -> demo/*)
+ *   4. review-loop.ts re-executes live_demo.sh from scratch + runs run_evals.sh +
+ *      00_smoke_oracle.sh + hermes:reviewer anti-theater & spec-grounded audit
+ *   5. Stage 06 Risk-Tier Approval Gate:
+ *      - medium/high risk tickets ALWAYS pause at AWAITING_HUMAN_APPROVAL and print
+ *        the Live Inspection Packet for the operator. Never auto-merged.
+ *      - Operator merges explicitly via `bun scripts/hermes-bridge.ts approve <TKT_ID>`.
  */
 
 import { spawnSync } from "node:child_process";
@@ -40,6 +47,14 @@ function assertValidTicketId(ticketId: string): void {
   }
 }
 
+function readRiskTier(ticketId: string): "low" | "medium" | "high" {
+  const rdPath = path.join(FACTORY_ROOT, "specs", "tickets", ticketId, "rd.md");
+  if (!fs.existsSync(rdPath)) return "high";
+  const text = fs.readFileSync(rdPath, "utf-8");
+  const m = text.match(/^risk_tier:\s*(low|medium|high)\s*$/m);
+  return (m?.[1] as "low" | "medium" | "high") || "medium";
+}
+
 function ensureWorktree(ticketId: string): string {
   const wtDir = path.join(FACTORY_ROOT, "worktrees", ticketId);
   const branch = `feat/${ticketId}`;
@@ -58,7 +73,6 @@ function ensureWorktree(ticketId: string): string {
     return wtDir;
   }
 
-  // Ensure worktree branch is fast-forwarded / rebased onto main if it has zero commits yet
   const ahead = run("git", ["rev-list", "--count", `main..HEAD`], { cwd: wtDir }).stdout.trim();
   const dirty = run("git", ["status", "--porcelain"], { cwd: wtDir }).stdout.trim();
   if (ahead === "0" && !dirty) {
@@ -73,6 +87,7 @@ function ensureWorktree(ticketId: string): string {
 function buildWorkerPrompt(ticketId: string, wtDir: string): string {
   const rdPath = path.join(FACTORY_ROOT, "specs", "tickets", ticketId, "rd.md");
   const evalPath = path.join(FACTORY_ROOT, "specs", "tickets", ticketId, "eval.md");
+  const proofDir = path.join(FACTORY_ROOT, "factory", "04_proof", ticketId);
   const rd = fs.readFileSync(rdPath, "utf-8");
   const ev = fs.readFileSync(evalPath, "utf-8");
 
@@ -81,14 +96,32 @@ function buildWorkerPrompt(ticketId: string, wtDir: string): string {
     "",
     "HARD FACTORY RULES:",
     "1. Read and follow CLAUDE.md and the RD/Eval below strictly.",
-    "2. Modify ONLY files listed in the RD's `in_scope` / Allowed Paths.",
+    "2. Inside the git worktree, modify ONLY files listed in the RD's `in_scope` / Allowed Paths.",
     "3. NEVER touch specs/tickets/*, factory/locked_evals/*, CLAUDE.md, REVIEW.md, or .claude/scripts/*.",
-    `4. Before finishing, run both tests and the ticket eval script from ${wtDir}:`,
+    "",
+    "4. MANDATORY LIVE SHOW-ME DEMONSTRATION (DO NOT SKIP — UNIT TESTS ALONE ARE REJECTED):",
+    "   The human operator refuses black-box 'all tests pass' claims. You MUST invent a unique,",
+    "   task-specific live demonstration that visually or concretely SHOWS what you built",
+    "   functioning live right now against real/realistic inputs:",
+    `   a) Write an executable script at: ${proofDir}/live_demo.sh (chmod +x).`,
+    "      - The harness will WIPE $DEMO_OUT_DIR and re-run live_demo.sh itself from scratch.",
+    "      - It MUST execute your real built deliverable live (NOT run unit tests, NOT echo 'OK')",
+    "        and write >= 1 human-inspectable artifact into \"$DEMO_OUT_DIR\" (e.g., before/after",
+    "        unified diff on real-shaped data, live HTTP request/response trace, Playwright",
+    "        screenshot/video of the running app, rendered PNG proof sheet, or live CLI transcript).",
+    `   b) Write ${proofDir}/DEMO_MANIFEST.md explaining:`,
+    "      - What unique live demonstration you invented and why it proves real live behavior",
+    "      - What exact inputs and commands it runs",
+    "      - Exactly which artifact(s) inside demo/ the human should look at",
+    `   c) NOTE: ${proofDir}/ lives outside the git worktree (do NOT commit it into feat/${ticketId}).`,
+    "",
+    `5. Before finishing, run all verification checks from ${wtDir}:`,
     `   - bun test`,
     `   - bash ${FACTORY_ROOT}/specs/tickets/${ticketId}/run_evals.sh`,
     `   - bash ${FACTORY_ROOT}/factory/locked_evals/00_smoke_oracle.sh`,
-    `5. Stage and commit ONLY your in_scope files on branch feat/${ticketId} with a conventional commit message.`,
-    "6. Report the commit hash, files created/modified, and exact test/eval exit codes.",
+    `   - DEMO_OUT_DIR=${proofDir}/demo bash ${proofDir}/live_demo.sh`,
+    `6. Stage and commit ONLY your in_scope files on branch feat/${ticketId} with a conventional commit message.`,
+    "7. Report the commit hash, files changed, test/eval results, and what your Live Show-Me Demonstration proves.",
     "",
     "=== RD.MD ===",
     rd,
@@ -109,6 +142,7 @@ function enqueueTicket(ticketId: string): { taskId: string; wtDir: string; promp
   console.log(pre.stdout.trim());
 
   const wtDir = ensureWorktree(ticketId);
+  fs.mkdirSync(path.join(FACTORY_ROOT, "factory", "04_proof", ticketId), { recursive: true });
   const prompt = buildWorkerPrompt(ticketId, wtDir);
 
   const createRes = run(
@@ -147,11 +181,55 @@ function enqueueTicket(ticketId: string): { taskId: string; wtDir: string; promp
     const parsed = JSON.parse(createRes.stdout.trim());
     taskId = String(parsed.id || parsed.task_id || parsed.task?.id || "");
   } catch {
-    const m = createRes.stdout.match(/\b([a-f0-9-]{6,}|T-\d+|\d+)\b/i);
+    const m = createRes.stdout.match(/\b(t_[a-f0-9]+|[a-f0-9-]{6,})\b/i);
     taskId = m ? m[1] : "";
   }
   console.log(`[BRIDGE] Hermes Kanban card ready on board '${BOARD_SLUG}': taskId=${taskId || "(see kanban ls)"}`);
   return { taskId, wtDir, prompt };
+}
+
+function printInspectionPacket(ticketId: string): void {
+  const proofDir = path.join(FACTORY_ROOT, "factory", "04_proof", ticketId);
+  const proofPath = path.join(proofDir, "proof.json");
+  const manifestPath = path.join(proofDir, "DEMO_MANIFEST.md");
+  const demoLogPath = path.join(proofDir, "live_demo.log");
+  const wtDir = path.join(FACTORY_ROOT, "worktrees", ticketId);
+  const riskTier = readRiskTier(ticketId);
+
+  console.log("\n======================================================================");
+  console.log(`   OPERATOR LIVE INSPECTION PACKET — ${ticketId} (risk_tier: ${riskTier})`);
+  console.log("======================================================================");
+
+  if (fs.existsSync(proofPath)) {
+    const proof = JSON.parse(fs.readFileSync(proofPath, "utf-8"));
+    console.log(`Status        : reviewLoop=${proof.reviewLoop} | lockedOracle=${proof.lockedOraclePassed} | ticketEvals=${proof.ticketEvalsPassed} | liveDemo=${proof.liveDemoPassed}`);
+    console.log(`Branch / HEAD : ${proof.branch} @ ${proof.headCommit}`);
+    console.log(`Demo Artifacts: ${(proof.liveDemoArtifacts || []).map((a: string) => `factory/04_proof/${ticketId}/${a}`).join(", ") || "(none)"}`);
+  }
+
+  if (fs.existsSync(wtDir)) {
+    const diffStat = run("git", ["diff", "--stat", "main...HEAD"], { cwd: wtDir }).stdout.trim();
+    console.log("\n--- DIFF STAT (main...HEAD) ---");
+    console.log(diffStat || "(no diff vs main)");
+  }
+
+  if (fs.existsSync(manifestPath)) {
+    console.log("\n--- WORKER LIVE DEMO MANIFEST ---");
+    console.log(fs.readFileSync(manifestPath, "utf-8").trim());
+  }
+
+  if (fs.existsSync(demoLogPath)) {
+    console.log("\n--- HARNESS-REPRODUCED LIVE DEMO OUTPUT (tail 40 lines) ---");
+    const lines = fs.readFileSync(demoLogPath, "utf-8").split("\n").slice(-40);
+    console.log(lines.join("\n").trim());
+  }
+
+  console.log("\n--- OPERATOR ACTIONS ---");
+  console.log(`  Re-run demo yourself : DEMO_OUT_DIR=${proofDir}/demo bash ${proofDir}/live_demo.sh`);
+  console.log(`  Inspect full diff    : git -C ${wtDir} diff main...HEAD`);
+  console.log(`  APPROVE & MERGE      : bun scripts/hermes-bridge.ts approve ${ticketId}`);
+  console.log(`  REJECT & RECYCLE     : ./recycle_ticket.sh ${ticketId} --force-quarantine`);
+  console.log("======================================================================\n");
 }
 
 function updateBoardStatusDone(ticketId: string): void {
@@ -160,27 +238,25 @@ function updateBoardStatusDone(ticketId: string): void {
   const lines = fs.readFileSync(boardPath, "utf-8").split("\n");
   const updated = lines.map((line) => {
     if (line.trim().startsWith(`| ${ticketId} |`)) {
-      return line.replace(/\|\s*(ready|building|review|todo|routed)\s*\|/i, "| done |");
+      return line.replace(/\|\s*(ready|building|review|todo|routed|awaiting_approval)\s*\|/i, "| done |");
     }
     return line;
   });
   fs.writeFileSync(boardPath, updated.join("\n"), "utf-8");
 }
 
-function runPipeline(ticketId: string, doShip: boolean): void {
+function runPipeline(ticketId: string, allowAutoShipLowRisk: boolean): void {
+  const riskTier = readRiskTier(ticketId);
   const { taskId, wtDir, prompt } = enqueueTicket(ticketId);
 
-  // Step 1: Dispatch Hermes builder strictly inside the isolated worktree
-  console.log(`\n[BRIDGE] [1/4] Dispatching Hermes 'builder' inside ${wtDir}...`);
+  console.log(`\n[BRIDGE] [1/4] Dispatching Hermes 'builder' inside ${wtDir} (risk_tier=${riskTier})...`);
   const buildRes = run(
     "builder",
     ["chat", "--oneshot", "-Q", "--yolo", "--in", wtDir, "--query-file", "-"],
     { cwd: wtDir, input: prompt, timeout: 600_000 }
   );
   console.log(buildRes.stdout.trim());
-  if (buildRes.stderr?.trim()) {
-    console.error(buildRes.stderr.trim());
-  }
+  if (buildRes.stderr?.trim()) console.error(buildRes.stderr.trim());
   if (buildRes.status !== 0) {
     if (taskId) {
       run("hermes", ["kanban", "--board", BOARD_SLUG, "comment", taskId, `builder exited with status ${buildRes.status}`]);
@@ -189,10 +265,9 @@ function runPipeline(ticketId: string, doShip: boolean): void {
     throw new Error(`Hermes builder failed with status ${buildRes.status}`);
   }
 
-  // Step 2: Run immutable evals + locked oracle + Hermes reviewer convergence loop
-  console.log(`\n[BRIDGE] [2/4] Running review-loop.ts with Hermes 'reviewer' + immutable oracles...`);
+  console.log(`\n[BRIDGE] [2/4] Running review-loop.ts (re-executing live_demo.sh + immutable oracles + Hermes 'reviewer')...`);
   if (taskId) {
-    run("hermes", ["kanban", "--board", BOARD_SLUG, "comment", taskId, "Builder finished. Entering review-loop with hermes:reviewer + locked_evals."]);
+    run("hermes", ["kanban", "--board", BOARD_SLUG, "comment", taskId, "Builder finished. Re-executing live_demo.sh and entering review-loop with hermes:reviewer."]);
   }
   const revRes = run(
     "bun",
@@ -203,9 +278,7 @@ function runPipeline(ticketId: string, doShip: boolean): void {
     }
   );
   console.log(revRes.stdout.trim());
-  if (revRes.stderr?.trim()) {
-    console.error(revRes.stderr.trim());
-  }
+  if (revRes.stderr?.trim()) console.error(revRes.stderr.trim());
   if (revRes.status !== 0) {
     if (taskId) {
       run("hermes", ["kanban", "--board", BOARD_SLUG, "comment", taskId, "review-loop did not converge; escalated."]);
@@ -214,24 +287,49 @@ function runPipeline(ticketId: string, doShip: boolean): void {
     throw new Error(`review-loop did not converge for ${ticketId} (exit=${revRes.status})`);
   }
 
-  // Step 3: Optional Conductor verification & Ship
-  if (!doShip) {
-    console.log(`\n[BRIDGE] CONVERGED for ${ticketId}. Re-run with --ship or run bun scripts/hermes-bridge.ts ship ${ticketId}.`);
+  // Always show the human the concrete live demonstration packet
+  printInspectionPacket(ticketId);
+
+  // Stage 06 Risk-Based Approval Gateway: NEVER auto-merge medium or high risk tickets
+  if (riskTier !== "low" || !allowAutoShipLowRisk) {
+    if (taskId) {
+      run("hermes", [
+        "kanban",
+        "--board",
+        BOARD_SLUG,
+        "comment",
+        taskId,
+        `CONVERGED with reproduced live_demo.sh. Paused at AWAITING_HUMAN_APPROVAL (risk_tier=${riskTier}). Operator must inspect factory/04_proof/${ticketId}/DEMO_MANIFEST.md and run 'bun scripts/hermes-bridge.ts approve ${ticketId} ${taskId}'.`,
+      ]);
+      run("hermes", ["kanban", "--board", BOARD_SLUG, "request-review", taskId]);
+    }
+    console.log(`[BRIDGE] PAUSED AT AWAITING_HUMAN_APPROVAL (risk_tier=${riskTier}).`);
+    console.log(`[BRIDGE] Worktree preserved at ${wtDir}. Inspect the Live Demo above, then run:`);
+    console.log(`         bun scripts/hermes-bridge.ts approve ${ticketId} ${taskId}`);
     return;
   }
+
   shipTicket(ticketId, taskId);
 }
 
 function shipTicket(ticketId: string, taskId = ""): void {
   assertValidTicketId(ticketId);
 
-  // Require no modified tracked files on main before shipping (untracked proof artifacts from review-loop are expected)
+  const proofPath = path.join(FACTORY_ROOT, "factory", "04_proof", ticketId, "proof.json");
+  if (!fs.existsSync(proofPath)) {
+    throw new Error(`Cannot approve/ship ${ticketId}: missing ${proofPath}`);
+  }
+  const proof = JSON.parse(fs.readFileSync(proofPath, "utf-8"));
+  if (proof.liveDemoPassed !== true) {
+    throw new Error(`Refusing to ship ${ticketId}: liveDemoPassed is ${proof.liveDemoPassed} (Live Show-Me Demonstration required).`);
+  }
+
   const mainDirty = run("git", ["status", "--porcelain", "--untracked-files=no"]).stdout.trim();
   if (mainDirty) {
     throw new Error(`Refusing to ship ${ticketId}: main has modified tracked files:\n${mainDirty}`);
   }
 
-  console.log(`\n[BRIDGE] [3/4] Shipping ${ticketId} via scripts/ship-ticket.sh...`);
+  console.log(`\n[BRIDGE] [3/4] Operator approved — shipping ${ticketId} via scripts/ship-ticket.sh...`);
   const shipRes = run("bash", ["scripts/ship-ticket.sh", ticketId]);
   console.log(shipRes.stdout.trim());
   if (shipRes.stderr?.trim()) console.error(shipRes.stderr.trim());
@@ -240,22 +338,23 @@ function shipTicket(ticketId: string, taskId = ""): void {
   }
 
   updateBoardStatusDone(ticketId);
-  run("git", [
-    "add",
+  const toStage = [
     "specs/tickets/board.md",
     `factory/04_proof/${ticketId}/proof.json`,
+    `factory/04_proof/${ticketId}/DEMO_MANIFEST.md`,
+    `factory/04_proof/${ticketId}/live_demo.sh`,
     `factory/05_review/${ticketId}_scorecard.json`,
     `factory/06_ship/${ticketId}_shipped.md`,
     `specs/tickets/${ticketId}/state.json`,
     `specs/tickets/${ticketId}/state.md`,
     "memory/ledger.md",
-  ]);
+  ].filter((rel) => fs.existsSync(path.join(FACTORY_ROOT, rel)));
+  run("git", ["add", ...toStage]);
   const staged = run("git", ["diff", "--cached", "--name-only"]).stdout.trim();
   if (staged) {
-    run("git", ["commit", "-m", `docs(ship): record ${ticketId} proof, scorecard, receipt & board done`]);
+    run("git", ["commit", "-m", `docs(ship): record ${ticketId} live demo, proof, scorecard, receipt & board done`]);
   }
 
-  // Step 4: Refresh coverage ledger & mark Hermes Kanban card complete
   console.log(`\n[BRIDGE] [4/4] Refreshing coverage report & completing Hermes Kanban card...`);
   const covRes = run("bun", ["scripts/coverage.ts", "report"]);
   console.log(covRes.stdout.trim());
@@ -268,7 +367,7 @@ function shipTicket(ticketId: string, taskId = ""): void {
       BOARD_SLUG,
       "comment",
       taskId,
-      `SHIPPED to main at ${headSha}. Proof: factory/04_proof/${ticketId}/proof.json. Ship receipt: factory/06_ship/${ticketId}_shipped.md.`,
+      `OPERATOR APPROVED & SHIPPED to main at ${headSha}. Live demo: factory/04_proof/${ticketId}/DEMO_MANIFEST.md. Receipt: factory/06_ship/${ticketId}_shipped.md.`,
     ]);
     run("hermes", [
       "kanban",
@@ -277,10 +376,10 @@ function shipTicket(ticketId: string, taskId = ""): void {
       "complete",
       taskId,
       "--summary",
-      `SHIPPED ${ticketId} to main at ${headSha} with CONVERGED proof (factory/04_proof/${ticketId}/proof.json, factory/06_ship/${ticketId}_shipped.md).`,
+      `OPERATOR APPROVED & SHIPPED ${ticketId} to main at ${headSha} with reproduced live_demo.sh + CONVERGED proof.`,
     ]);
   }
-  console.log(`\n[BRIDGE] DONE: ${ticketId} autonomously built, reviewed, and shipped by Hermes fleet (${headSha}).`);
+  console.log(`\n[BRIDGE] DONE: ${ticketId} verified, operator-approved, and shipped (${headSha}).`);
 }
 
 function showStatus(): void {
@@ -297,8 +396,9 @@ function main(): void {
   if (!cmd || cmd === "--help" || cmd === "-h") {
     console.log("Usage:");
     console.log("  bun scripts/hermes-bridge.ts enqueue <TKT_ID>");
-    console.log("  bun scripts/hermes-bridge.ts run <TKT_ID> [--ship]");
-    console.log("  bun scripts/hermes-bridge.ts ship <TKT_ID> [taskId]");
+    console.log("  bun scripts/hermes-bridge.ts run <TKT_ID> [--ship]     # medium/high ALWAYS pause for human approval");
+    console.log("  bun scripts/hermes-bridge.ts inspect <TKT_ID>          # print Live Show-Me Demo packet + diff");
+    console.log("  bun scripts/hermes-bridge.ts approve <TKT_ID> [taskId] # operator sign-off -> merge to main");
     console.log("  bun scripts/hermes-bridge.ts status");
     process.exit(0);
   }
@@ -319,7 +419,11 @@ function main(): void {
     runPipeline(arg1, rest.includes("--ship"));
     return;
   }
-  if (cmd === "ship") {
+  if (cmd === "inspect") {
+    printInspectionPacket(arg1);
+    return;
+  }
+  if (cmd === "approve" || cmd === "ship") {
     shipTicket(arg1, rest[0] || "");
     return;
   }
