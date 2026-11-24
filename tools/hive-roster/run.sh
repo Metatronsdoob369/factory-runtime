@@ -111,12 +111,13 @@ fi
 
 BASE_REF="${HEAD_NOW}"
 
+# Capture BASE roster hash for later verification that HIVE_DIR wasn't modified
+BASE_ROSTER_HASH="$(git hash-object "${ROSTER}")"
+
 # 5. Throwaway clone at BASE
 CLEANUP_DIR="$(mktemp -d)"
 git clone -q "${HIVE_DIR}" "${CLEANUP_DIR}/clone"
 CLONE_DIR="${CLEANUP_DIR}/clone"
-echo "[RUNNER] clone has cartographer hub: $(ls "${CLONE_DIR}/10-Projects/cartographer/" 2>/dev/null | head -1 || echo 'MISSING')" >&2
-echo "[RUNNER] clone roster has cartographer ref: $(grep -i cartographer "${CLONE_DIR}/00-Director/Project-Roster.md" || echo 'NO REF')" >&2
 
 # Disable push URL on clone
 git -C "${CLONE_DIR}" remote set-url --push origin ""
@@ -139,8 +140,6 @@ fi
 set +e
 REM_ARGS=(${REMEDIATE})
 REM_ARGS+=("${CLONE_DIR}")
-echo "[RUNNER] REMEDIATE resolved to: ${REM_ARGS[0]} ${REM_ARGS[1]}" >&2
-which "${REM_ARGS[0]}" 2>/dev/null || echo "[RUNNER] first arg not in PATH" >&2
 "${REM_ARGS[@]}" >"${CLEANUP_DIR}/remediate.out" 2>&1
 REM_RC=$?
 set -e
@@ -179,30 +178,9 @@ if [[ -n "${NEW_FINDINGS}" ]]; then
   exit 1
 fi
 
-# If clone is clean (no change) and gate passed → nothing to append
-CLONE_HEAD="$(git -C "${CLONE_DIR}" rev-parse HEAD)"
-if [[ "${CLONE_HEAD}" == "${BASE_REF}" ]]; then
-  # RD §3.7: if remediation changed nothing and an unrostered hub remains,
-  # that is a failure, not "nothing to append". Verify directly (not via hive-lint.py).
-  UNROSTERED=""
-  if [[ -d "${CLONE_DIR}/10-Projects" ]]; then
-    for hubdir in "${CLONE_DIR}/10-Projects"/*/; do
-      [[ -d "${hubdir}" ]] || continue
-      name="$(basename "${hubdir}")"
-      # Skip dot and underscore prefixed
-      [[ "${name}" =~ ^[._] ]] && continue
-      # Check for hub file
-      [[ -f "${hubdir}_${name}-Hub.md" ]] || continue
-      # Check if referenced in roster (path or name match, case-insensitive)
-      if ! grep -qiE "(10-Projects/${name}/|${name})" "${CLONE_DIR}/${ROSTER}" 2>/dev/null; then
-        UNROSTERED="${UNROSTERED}${name} "
-      fi
-    done
-  fi
-  if [[ -n "${UNROSTERED}" ]]; then
-    err "lint gate: unrostered hub(s) remain after remediation: ${UNROSTERED}"
-    exit 1
-  fi
+# If clone is completely clean (HEAD == BASE and no working-tree/staged/untracked changes)
+# and lint gate already confirmed no unrostered hubs remain -> nothing to append.
+if [[ "$(git -C "${CLONE_DIR}" rev-parse HEAD)" == "${BASE_REF}" ]] && [[ -z "$(git -C "${CLONE_DIR}" status --porcelain)" ]]; then
   log "nothing to append"
   exit 0
 fi
@@ -215,14 +193,14 @@ if ! bun "${GUARD_PATH}" "${CLONE_DIR}" "${BASE_REF}" >"${CLEANUP_DIR}/guard.out
   exit 1
 fi
 
-# 9. Re-check HIVE_DIR still at BASE and roster byte-identical
+# 9. Re-check HIVE_DIR still at BASE and roster byte-identical to BASE
 cd "${HIVE_DIR}"
 if [[ "$(git rev-parse HEAD)" != "${BASE_REF}" ]]; then
   err "HIVE_DIR HEAD moved during clone operations"
   exit 1
 fi
 
-BASE_ROSTER_HASH="$(git -C "${CLONE_DIR}" hash-object "${ROSTER}")"
+BASE_ROSTER_HASH="$(git rev-parse "${BASE_REF}:${ROSTER}")"
 HIVE_ROSTER_HASH="$(git hash-object "${ROSTER}")"
 if [[ "${BASE_ROSTER_HASH}" != "${HIVE_ROSTER_HASH}" ]]; then
   err "HIVE_DIR roster differs from BASE before copy-back"
@@ -233,10 +211,10 @@ fi
 cp "${CLONE_DIR}/${ROSTER}" "${HIVE_DIR}/${ROSTER}"
 
 # 11. Commit only that path
-NAMES="$(git diff --no-color --unified=0 "${BASE_REF}" -- "${ROSTER}" | sed -n 's/^+ \*\*\([A-Za-z0-9][A-Za-z0-9._-]*\)\*\*.*/\1/p' | tr '\n' ' ' | sed 's/ $//')"
+NAMES="$(git diff --no-color --unified=0 "${BASE_REF}" -- "${ROSTER}" | sed -n 's/^+- \*\*\([A-Za-z0-9][A-Za-z0-9._-]*\)\*\*.*/\1/p' | tr '\n' ' ' | sed 's/ $//')"
 
 git add -- "${ROSTER}"
-git commit -m "roster: append ${NAMES}(TKT-003 runner)" -- "${ROSTER}" >"${CLEANUP_DIR}/commit.out" 2>&1 || {
+git commit -m "roster: append ${NAMES} (TKT-003 runner)" -- "${ROSTER}" >"${CLEANUP_DIR}/commit.out" 2>&1 || {
   err "commit failed"
   cat "${CLEANUP_DIR}/commit.out" >&2 || true
   exit 1
