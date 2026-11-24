@@ -529,7 +529,7 @@ export class ReviewConvergenceHarness {
             cwd: this.worktreeDir,
             input: `${reviewRules}\n\n---\n\n${prompt}`,
             encoding: "utf-8",
-            timeout: 180_000,
+            timeout: 300_000,
           }
         )
       : spawnSync(
