@@ -4,6 +4,7 @@ worktrees/*
 watchdog.log
 watchdog.pid
 factory/04_proof/**/*.log
+factory/04_proof/**/demo/
 
 # Secrets & local env
 .env

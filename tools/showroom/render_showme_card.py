@@ -61,9 +61,9 @@ def main():
     img = Image.new("RGB", (W, H), (14, 17, 23))
     draw = ImageDraw.Draw(img)
 
-    f_badge = load_font(18, bold=True)
-    f_title = load_font(30, bold=True)
-    f_sub = load_font(19, bold=False)
+    f_badge = load_font(17, bold=True)
+    f_title = load_font(24, bold=True)
+    f_sub = load_font(17, bold=False)
     f_sec = load_font(16, bold=True)
     f_mono = load_font(16, mono=True)
     f_foot = load_font(15, bold=False)
@@ -76,19 +76,30 @@ def main():
     draw.line([(0, 118), (W, 118)], fill=(45, 55, 72), width=2)
 
     ticket_id = data.get("ticketId", "TKT")
-    headline = data.get("headline", "Completed leg of work")
-    goal_line = data.get("goalImpact", "")
+    headline = str(data.get("headline", "Completed leg of work"))
+    goal_line = str(data.get("goalImpact", ""))
 
     # Ticket pill + status pill
     draw.rounded_rectangle([36, 22, 168, 54], radius=8, fill=(37, 99, 235))
     draw.text((52, 28), ticket_id, font=f_badge, fill=(255, 255, 255))
 
-    pill_w = max(210, len(status) * 12 + 34)
-    draw.rounded_rectangle([W - 36 - pill_w, 22, W - 36, 54], radius=8, fill=badge_bg)
-    draw.text((W - 36 - pill_w + 18, 28), status, font=f_badge, fill=(255, 255, 255))
+    pill_w = max(210, int(draw.textlength(status, font=f_badge)) + 36)
+    pill_x0 = W - 36 - pill_w
+    draw.rounded_rectangle([pill_x0, 22, W - 36, 54], radius=8, fill=badge_bg)
+    draw.text((pill_x0 + 18, 28), status, font=f_badge, fill=(255, 255, 255))
 
-    draw.text((186, 20), headline[:64], font=f_title, fill=(248, 250, 252))
-    draw.text((36, 72), f"Goal impact: {goal_line[:110]}", font=f_sub, fill=(148, 163, 184))
+    def fit_text(text: str, font, max_px: int) -> str:
+        if draw.textlength(text, font=font) <= max_px:
+            return text
+        out = text
+        while len(out) > 4 and draw.textlength(out + "...", font=font) > max_px:
+            out = out[:-1]
+        return out.rstrip() + "..."
+
+    title_fit = fit_text(headline, f_title, pill_x0 - 205)
+    goal_fit = fit_text(f"Goal impact: {goal_line}", f_sub, W - 72)
+    draw.text((186, 24), title_fit, font=f_title, fill=(248, 250, 252))
+    draw.text((36, 74), goal_fit, font=f_sub, fill=(148, 163, 184))
 
     # Two side-by-side panels: BEFORE (left) and AFTER / LIVE WORKING (right)
     left_box = (36, 142, 622, 646)
