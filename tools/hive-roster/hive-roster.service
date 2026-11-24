@@ -1,0 +1,12 @@
+[Unit]
+Description=Hive Roster Runner (TKT-003) — appends missing hubs to Project-Roster.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash %h/factory_runtime/tools/hive-roster/run.sh
+Environment=PATH=/home/%u/.bun/bin:/usr/local/bin:/usr/bin:/bin
+# WorkingDirectory left default (~) so HIVE_DIR default resolves correctly
+
+[Install]
+WantedBy=multi-user.target
