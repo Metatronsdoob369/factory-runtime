@@ -182,6 +182,27 @@ fi
 # If clone is clean (no change) and gate passed → nothing to append
 CLONE_HEAD="$(git -C "${CLONE_DIR}" rev-parse HEAD)"
 if [[ "${CLONE_HEAD}" == "${BASE_REF}" ]]; then
+  # RD §3.7: if remediation changed nothing and an unrostered hub remains,
+  # that is a failure, not "nothing to append". Verify directly (not via hive-lint.py).
+  UNROSTERED=""
+  if [[ -d "${CLONE_DIR}/10-Projects" ]]; then
+    for hubdir in "${CLONE_DIR}/10-Projects"/*/; do
+      [[ -d "${hubdir}" ]] || continue
+      name="$(basename "${hubdir}")"
+      # Skip dot and underscore prefixed
+      [[ "${name}" =~ ^[._] ]] && continue
+      # Check for hub file
+      [[ -f "${hubdir}_${name}-Hub.md" ]] || continue
+      # Check if referenced in roster (path or name match, case-insensitive)
+      if ! grep -qiE "(10-Projects/${name}/|${name})" "${CLONE_DIR}/${ROSTER}" 2>/dev/null; then
+        UNROSTERED="${UNROSTERED}${name} "
+      fi
+    done
+  fi
+  if [[ -n "${UNROSTERED}" ]]; then
+    err "lint gate: unrostered hub(s) remain after remediation: ${UNROSTERED}"
+    exit 1
+  fi
   log "nothing to append"
   exit 0
 fi
