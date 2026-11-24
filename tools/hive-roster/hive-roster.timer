@@ -1,0 +1,11 @@
+[Unit]
+Description=Hive Roster Runner Timer — 07:15 Pacific daily (after hive-lint at 07:00, before SCRIBE at 07:30)
+Requires=hive-roster.service
+
+[Timer]
+OnCalendar=*-*-* 07:15
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target
