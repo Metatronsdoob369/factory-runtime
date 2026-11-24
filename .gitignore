@@ -20,6 +20,7 @@ specs/tickets/**/scratch_diff.patch
 memory/coverage/
 memory/code_mode_receipts/
 memory/sarn_rodin_bench/
+memory/showroom/
 
 # Local Python virtualenvs & bytecode inside tools/
 tools/**/.venv/

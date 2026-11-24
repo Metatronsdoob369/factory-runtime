@@ -287,6 +287,18 @@ function runPipeline(ticketId: string, allowAutoShipLowRisk: boolean): void {
     throw new Error(`review-loop did not converge for ${ticketId} (exit=${revRes.status})`);
   }
 
+  // Always publish visual Show-Me card to Showroom (127.0.0.1:8795) + Telegram DM
+  const pubStatus = riskTier !== "low" || !allowAutoShipLowRisk ? "awaiting_approval" : "shipped";
+  const pubRes = run("bun", [
+    "scripts/publish-showme.ts",
+    ticketId,
+    "--status",
+    pubStatus,
+    ...(taskId ? ["--task", taskId] : []),
+  ]);
+  if (pubRes.stdout?.trim()) console.log(pubRes.stdout.trim());
+  if (pubRes.stderr?.trim()) console.warn(pubRes.stderr.trim());
+
   // Always show the human the concrete live demonstration packet
   printInspectionPacket(ticketId);
 
