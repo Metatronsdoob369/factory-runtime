@@ -254,6 +254,7 @@ function runPipeline(ticketId: string, allowAutoShipLowRisk: boolean, resumeRevi
   const { taskId, wtDir, prompt } = enqueueTicket(ticketId);
 
   if (!resumeReview) {
+    run("bun", ["scripts/nocodb-sync.ts", "push", ticketId, "--status", "Active"]);
     console.log(`\n[BRIDGE] [1/4] Dispatching Hermes 'builder' inside ${wtDir} (risk_tier=${riskTier})...`);
     const buildRes = run(
       "builder",
