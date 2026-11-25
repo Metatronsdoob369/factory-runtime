@@ -26,6 +26,11 @@ def parse_args():
     p.add_argument("--target-length-m", type=float, default=5.277)
     p.add_argument("--target-tris", type=int, default=100000)
     p.add_argument("--print-length-mm", type=float, default=200.0)
+    # Optional Nodrone contract validation gate (backward-compatible: default None)
+    p.add_argument("--validate-parts-dir", default=None,
+                   help="Run Nodrone part validator on this parts directory before post-pass")
+    p.add_argument("--validate-assembly", default=None,
+                   help="Assembly JSON to validate alongside --validate-parts-dir")
     return p.parse_args(argv)
 
 
@@ -104,6 +109,43 @@ def bake_and_apply_transform(obj, mat):
 def main():
     args = parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
+
+    # ── Optional Nodrone part-validator gate ────────────────────────────────
+    # Runs before any mesh work so a contract failure stops the post-pass early.
+    contract_validation = None
+    if args.validate_parts_dir:
+        import subprocess
+        validator_py = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "part-validator", "nodrone_contract", "nodrone_part_validator.py",
+        )
+        val_report_path = os.path.join(args.out_dir, "_contract_validation.json")
+        cmd = [sys.executable, validator_py,
+               "--contracts-only",
+               "--parts", args.validate_parts_dir,
+               "--report", val_report_path]
+        if args.validate_assembly:
+            cmd += ["--assembly", args.validate_assembly]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        val_data = {}
+        if os.path.exists(val_report_path):
+            try:
+                with open(val_report_path, encoding="utf-8") as fh:
+                    val_data = json.load(fh)
+            except Exception:
+                pass
+        contract_validation = {
+            "exit_code": result.returncode,
+            "passed":    val_data.get("passed", 0),
+            "failed":    val_data.get("failed", 0),
+        }
+        if result.returncode != 0:
+            raise SystemExit(
+                f"[postpass] Nodrone contract validation failed "
+                f"({val_data.get('failed', '?')} part(s) failed). "
+                f"See {val_report_path}"
+            )
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
     bpy.ops.import_scene.gltf(filepath=args.glb)
@@ -307,6 +349,8 @@ def main():
         "ue5_fbx_100k": {**ue_stats, "path": fbx_out, "bytes": os.path.getsize(fbx_out)},
         "print_stl_200mm": {**stl_stats, "path": stl_out, "bytes": os.path.getsize(stl_out)},
     }
+    if contract_validation is not None:
+        report["contract_validation"] = contract_validation
     with open(args.report, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     print("POSTPASS_OK", args.report)
