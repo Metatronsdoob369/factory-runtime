@@ -1,52 +1,45 @@
-# Nodrone part tools
+# Factory_Mesh_Pipeline Tools
 
-Two pieces, tested on Blender 5.3.0:
+Two pieces aligned to **Part Contract v1.0** (`tools/factory_mesh_pipeline/contract/schemas/part-contract-1.0.schema.json`), tested on headless **Blender 5.2.2 LTS** (and compatible with Blender 4.2–5.3):
 
-## 1. nodrone_part_tools.py  (Blender add-on)
-Install: Edit > Preferences > Add-ons > Install from Disk. Panel: 3D Viewport > N > Nodrone.
-Preferences: staging folder, path to nodrone_part_validator.py, validator args.
+## 1. `blender_part_tools.py` (Blender add-on)
+- **Install:** Edit → Preferences → Add-ons → Install from Disk → `blender_part_tools.py`
+- **Panel:** 3D Viewport → `N` sidebar → **Factory Mesh**
+- **Preferences:** staging folder (`//factory_mesh_staging/`), path to `part_validator.py`, validator args (`--parts {asset} --report {report}`).
 
-Select a part (or any of its LODs/sockets) and:
-- Set Part ID (defaults to object name), version, category, mass, livery UV,
-  paintable slots (+ optional R/G/B/A livery-mask channel per slot).
-  Settings are stored on the object, so they survive saves and re-exports.
-- Add Socket at Cursor -> SOCKET_<name> empty, parented to the part, unit scale.
-- Apply Rot/Scale -> applies on part + LODs, keeps sockets in place.
-- Check Part -> lint: units, naming, .001 suffixes, applied transforms,
-  cm-export guess, empty slots, LOD naming/origins, duplicate/scaled sockets,
-  livery UV overlap (cell-sampled estimate) and 0..1 range, and the GLB gotcha
-  (livery UV not referenced by any material = dropped on GLB export).
-- Write part.json -> <PartId>.part.json in staging.
-- Export Part + Sidecar -> lint gate, GLB/FBX/both (part + LODs + sockets),
-  sidecar with sha256 of each exported file, optional validator run.
+### Spec-Driven Bounds Workflow (Anti-Self-Grading)
+Link an authoritative engineering spec `.part.json` in **Spec Contract (.part.json)** (or pass `spec_doc=` in headless scripts):
+- `build_sidecar()` preserves the spec's **`bounds`**, **`mass_kg`**, **`sockets`**, **`pivot`**, **`attaches_to`**, and **`source`**.
+- `lint()` compares live mesh bounds against the spec contract.
+- If an export accidentally goes out in centimeters (`100×`) or with a shifted pivot, the sidecar does **not** overwrite the spec bounds — so downstream validation fails closed with `BOUNDS`.
 
-Sidecar keys are built in ONE function: build_sidecar(). If the canonical
-schema names something differently, edit it there (and SCHEMA_ID).
+### Pure v1.0 Sidecar + Companion Manifest
+Exporting writes two sibling files into staging:
+1. `<PartId>.part.json` — strictly valid against `part-contract-1.0.schema.json` (`contract_version: "1.0"`, `units: "m"`, `materials[].slot`, `uv`, `lods: {strategy, levels}`, lowercase `sockets`, zero forbidden extra properties).
+2. `<PartId>.manifest.json` — export sha256 checksums (`files[].{path, sha256}`) and Blender/tool provenance.
 
-## 2. nodrone_library_gate.py  (plain Python, no deps)
-    python nodrone_library_gate.py --staging staging --library library \
-        --blender /path/to/blender --validator nodrone_part_validator.py [--watch 5]
+### Fail-Closed Blender Validation
+When **Run validator after export** is checked, `blender_part_tools.py` invokes headless Blender with **`--python-exit-code 1`** so Python validation failures never exit `0`.
 
-Per <PartId>.part.json in staging:
- 1. prechecks: valid JSON, part_id style + matches filename, semver version,
-    asset present, asset hashes still match the sidecar (no edits after export)
- 2. immutability: identical re-export of an existing version = no-op;
-    different content under an existing version = rejected ("bump the version")
- 3. runs your validator in Blender; trusts its exit code
- 4. pass -> library/<PartId>/<version>/ (asset, sidecar, manifest.json with
-    hashes, gate_report.json) + library/index.json (versions, latest,
-    paintable slots, sockets). Publishing is atomic (temp folder + rename).
-    fail -> quarantine/<PartId>__<timestamp>/ with gate_report.json + validator report.
-Exit code 1 if anything was rejected (CI friendly). Files still being written
-are skipped until their size is stable; assets without a sidecar wait.
+---
 
-Validator CLI: set --validator-args to match your validator once.
-Placeholders: {asset} {contract} {report} {dir}. Default:
-    --parts {asset} --report {report}
+## 2. `library_gate.py` (plain Python 3.9+, zero external deps)
+```bash
+python3 library_gate.py \
+  --staging staging \
+  --library library \
+  --blender "/mnt/c/Tools/Blender 5.2/blender.exe" \
+  --validator tools/factory_mesh_pipeline/contract/part_validator.py
+```
 
-From your post-pass:
-    from nodrone_library_gate import Gate
-    gate = Gate(library="library", blender=BLENDER, validator=VALIDATOR,
-                validator_args="--parts {asset} --report {report}")
-    if not gate.process_part(f"staging/{part_id}.part.json"):
-        raise SystemExit(f"{part_id} rejected, see quarantine/")
+Per `<PartId>.part.json` in `staging/`:
+1. **Prechecks:** valid JSON, `SM_`/`SK_` `part_id` matching filename, semver `version`, asset present, and **anti-tamper sha256 check** against sibling `<PartId>.manifest.json`.
+2. **Version immutability:** identical re-export → `[same]` no-op; modified content under an existing version → rejected (`bump the version`).
+3. **Headless Blender mesh validation:** invokes `part_validator.py` with `--python-exit-code 1` (and automatically converts WSL paths via `wslpath -w` when `--blender` points to Windows `blender.exe`).
+   - Full mesh check default: `--parts {asset} --report {report}`
+   - Contracts-only CI mode default: `--parts {contract} --contracts-only --report {report}`
+4. **Atomic publish or quarantine:**
+   - **PASS** → `library/<PartId>/<version>/` (asset, `.part.json`, `.manifest.json`, `manifest.json`, `gate_report.json`) + `library/index.json` (versions, latest, `paintable_slots` from `materials[].slot`, `sockets`).
+   - **FAIL** → `quarantine/<PartId>__<timestamp>/` with `gate_report.json` + `validator_report.json`. Exit code `1` if anything was rejected.
+
+Environment variable: `FACTORY_MESH_VALIDATOR` (sets default `--validator`).
