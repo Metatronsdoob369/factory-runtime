@@ -3,7 +3,7 @@ ticket_id: TKT-005
 track: software
 risk_tier: medium
 status: specified
-objective: Wire nodrone_part_validator.py into factory_runtime with a fail-closed WSL/Blender 5.2 wrapper, CPU-safe assembly visual proof renderer, postpass hook, and integration tests.
+objective: Wire Factory_Mesh_Pipeline part_validator.py into factory_runtime with a fail-closed WSL/Blender 5.2 wrapper, CPU-safe assembly visual proof renderer, postpass hook, and integration tests.
 in_scope:
   - tools/part-validator/validate-parts.sh
   - tools/part-validator/render-assembly-proof.py
