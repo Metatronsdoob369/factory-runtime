@@ -226,7 +226,9 @@ def main():
     if extent < 0.001:
         extent = 1.0   # fallback for degenerate bounds
 
-    print(f"[render-proof] Assembly bounds: {list(b_min):.4} .. {list(b_max):.4}, extent={extent:.3f} m")
+    bmin_s = "[" + ", ".join(f"{v:.4f}" for v in b_min) + "]"
+    bmax_s = "[" + ", ".join(f"{v:.4f}" for v in b_max) + "]"
+    print(f"[render-proof] Assembly bounds: {bmin_s} .. {bmax_s}, extent={extent:.3f} m")
 
     # ── Camera: 3/4 studio automotive angle ──────────────────────────────────
     scene = bpy.context.scene
