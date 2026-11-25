@@ -1,0 +1,193 @@
+{
+  "mesh_checks": true,
+  "passed": 4,
+  "failed": 0,
+  "reports": [
+    {
+      "kind": "part",
+      "name": "SM_Body",
+      "file": "/home/user/workspace/nodrone_contract/examples/parts/SM_Body.fbx",
+      "status": "pass",
+      "errors": [],
+      "warnings": [
+        {
+          "code": "PLACEHOLDER",
+          "message": "source marked as placeholder (e.g. Rodin stand-in awaiting CAD)"
+        },
+        {
+          "code": "LOD_NOT_DECREASING",
+          "message": "LOD1 (12) is not lighter than LOD0 (12)"
+        }
+      ],
+      "stats": {
+        "bounds_min": [
+          -2.6,
+          -0.7,
+          0.03
+        ],
+        "bounds_max": [
+          2.9,
+          0.7,
+          0.95
+        ],
+        "bounds_max_deviation_m": 0.0,
+        "material_slots": [
+          "M_Body_Paint",
+          "M_Body_Carbon"
+        ],
+        "uv_channels": [
+          "UV_Main",
+          "UV_Livery"
+        ],
+        "livery_uv_overlap": 0.0,
+        "livery_uv_coverage": 0.5348,
+        "triangles": {
+          "LOD0": 12,
+          "LOD1": 12
+        },
+        "open_edges": 0
+      }
+    },
+    {
+      "kind": "part",
+      "name": "SM_RearWing",
+      "file": "/home/user/workspace/nodrone_contract/examples/parts/SM_RearWing.glb",
+      "status": "pass",
+      "errors": [],
+      "warnings": [],
+      "stats": {
+        "bounds_min": [
+          -0.25,
+          -0.5,
+          0.0
+        ],
+        "bounds_max": [
+          0.25,
+          0.5,
+          0.35
+        ],
+        "bounds_max_deviation_m": 0.0,
+        "material_slots": [
+          "M_RearWing_Paint",
+          "M_Carbon"
+        ],
+        "uv_channels": [
+          "UVMap",
+          "UVMap.001"
+        ],
+        "livery_uv_overlap": 0.0,
+        "livery_uv_coverage": 0.5348,
+        "triangles": {
+          "LOD0": 12
+        },
+        "open_edges": 24
+      }
+    },
+    {
+      "kind": "part",
+      "name": "SM_Wheel",
+      "file": "/home/user/workspace/nodrone_contract/examples/parts/SM_Wheel.glb",
+      "status": "pass",
+      "errors": [],
+      "warnings": [],
+      "stats": {
+        "bounds_min": [
+          -0.33,
+          -0.18,
+          -0.33
+        ],
+        "bounds_max": [
+          0.33,
+          0.18,
+          0.33
+        ],
+        "bounds_max_deviation_m": 0.0,
+        "material_slots": [
+          "M_Tyre",
+          "M_Rim"
+        ],
+        "uv_channels": [
+          "UVMap",
+          "UVMap.001"
+        ],
+        "livery_uv_overlap": 0.0,
+        "livery_uv_coverage": 0.2665,
+        "triangles": {
+          "LOD0": 12
+        },
+        "open_edges": 24
+      }
+    },
+    {
+      "kind": "assembly",
+      "name": "ASM_OpenWheel_Base",
+      "file": "/home/user/workspace/nodrone_contract/examples/ASM_OpenWheel_Base.json",
+      "status": "pass",
+      "errors": [],
+      "warnings": [],
+      "stats": {
+        "placements": {
+          "body": {
+            "part_id": "SM_Body",
+            "location": [
+              0,
+              0,
+              0
+            ]
+          },
+          "rear_wing": {
+            "part_id": "SM_RearWing",
+            "location": [
+              -2.55,
+              0.0,
+              0.95
+            ]
+          },
+          "wheel_fl": {
+            "part_id": "SM_Wheel",
+            "location": [
+              1.8,
+              0.8,
+              0.33
+            ]
+          },
+          "wheel_fr": {
+            "part_id": "SM_Wheel",
+            "location": [
+              1.8,
+              -0.8,
+              0.33
+            ]
+          },
+          "wheel_rl": {
+            "part_id": "SM_Wheel",
+            "location": [
+              -1.8,
+              0.8,
+              0.33
+            ]
+          },
+          "wheel_rr": {
+            "part_id": "SM_Wheel",
+            "location": [
+              -1.8,
+              -0.8,
+              0.33
+            ]
+          }
+        },
+        "assembled_bounds_min": [
+          -2.8,
+          -0.98,
+          0.0
+        ],
+        "assembled_bounds_max": [
+          2.9,
+          0.98,
+          1.3
+        ],
+        "total_mass_kg": 170.2
+      }
+    }
+  ]
+}

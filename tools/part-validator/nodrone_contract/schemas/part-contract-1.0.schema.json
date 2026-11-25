@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nodrone.local/schemas/part-contract-1.0.json",
+  "title": "Nodrone part contract v1.0",
+  "description": "Sidecar metadata for one reusable part (<PartId>.part.json next to <PartId>.glb/.fbx). Canonical frame: meters, +Z up, +X forward, +Y left, ground at Z=0. Values are in that frame, in the part's own local space.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "part_id",
+    "version",
+    "category",
+    "frame",
+    "pivot",
+    "bounds",
+    "mass_kg",
+    "materials",
+    "uv",
+    "sockets",
+    "lods"
+  ],
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  },
+  "properties": {
+    "contract_version": {
+      "const": "1.0"
+    },
+    "part_id": {
+      "type": "string",
+      "pattern": "^(SM|SK)_[A-Z][A-Za-z0-9]*(_(FL|FR|RL|RR|L|R|C))?$",
+      "description": "SM_ = static mesh, SK_ = skeletal. Also the LOD0 object name inside the file."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "category": {
+      "enum": [
+        "chassis",
+        "aero",
+        "suspension",
+        "wheel",
+        "cockpit",
+        "driver",
+        "misc"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "cad",
+            "rodin",
+            "manual",
+            "scan"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "spec_ref": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "boolean",
+          "description": "true = stand-in until a CAD version exists"
+        }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "units",
+        "up",
+        "forward"
+      ],
+      "properties": {
+        "units": {
+          "const": "m"
+        },
+        "up": {
+          "const": "+Z"
+        },
+        "forward": {
+          "const": "+X"
+        }
+      }
+    },
+    "pivot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "vehicle_origin",
+            "attach_point",
+            "geometric_center"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/vec3"
+        },
+        "max": {
+          "$ref": "#/$defs/vec3"
+        },
+        "tolerance_m": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "mass_kg": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "materials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot",
+          "paintable"
+        ],
+        "properties": {
+          "slot": {
+            "type": "string",
+            "pattern": "^M_[A-Za-z0-9_]+$"
+          },
+          "paintable": {
+            "type": "boolean"
+          },
+          "mask_channel": {
+            "enum": [
+              "R",
+              "G",
+              "B",
+              "A"
+            ]
+          },
+          "default_instance": {
+            "type": "string",
+            "pattern": "^MI_[A-Za-z0-9_]+$"
+          }
+        }
+      }
+    },
+    "uv": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "channel_count"
+      ],
+      "properties": {
+        "channel_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "livery_channel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "livery_max_overlap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "sockets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "location"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "location": {
+            "$ref": "#/$defs/vec3"
+          },
+          "rotation_deg": {
+            "$ref": "#/$defs/vec3"
+          },
+          "tolerance_m": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "attaches_to": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "via_socket"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "chassis",
+            "aero",
+            "suspension",
+            "wheel",
+            "cockpit",
+            "driver",
+            "misc"
+          ]
+        },
+        "via_socket": {
+          "type": "string",
+          "description": "this part's own socket that mates with the parent"
+        }
+      }
+    },
+    "lods": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strategy"
+      ],
+      "properties": {
+        "strategy": {
+          "enum": [
+            "nanite",
+            "manual",
+            "both"
+          ]
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "level",
+              "max_triangles"
+            ],
+            "properties": {
+              "level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              "max_triangles": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "screen_size": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "skeleton": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_bones"
+      ],
+      "properties": {
+        "required_bones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "part_id": {
+            "pattern": "^SK_"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "skeleton"
+        ]
+      }
+    }
+  ]
+}

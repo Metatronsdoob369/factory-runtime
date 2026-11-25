@@ -1,0 +1,65 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_RearWing",
+  "version": "1.0.0",
+  "category": "aero",
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "source": {
+    "kind": "cad",
+    "file": "cad/rear_wing_v1.step",
+    "spec_ref": "SPEC-AE-004"
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "origin = centre of the mounting pylon base"
+  },
+  "bounds": {
+    "min": [
+      -0.25,
+      -0.5,
+      0.0
+    ],
+    "max": [
+      0.25,
+      0.5,
+      0.35
+    ]
+  },
+  "mass_kg": 4.2,
+  "materials": [
+    {
+      "slot": "M_RearWing_Paint",
+      "paintable": true,
+      "mask_channel": "G"
+    },
+    {
+      "slot": "M_Carbon",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 2,
+    "livery_channel": 1
+  },
+  "sockets": [
+    {
+      "name": "mount",
+      "location": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "mount"
+  },
+  "lods": {
+    "strategy": "nanite"
+  }
+}

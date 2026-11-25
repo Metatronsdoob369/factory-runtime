@@ -1,0 +1,130 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_Body",
+  "version": "1.0.0",
+  "category": "chassis",
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "description": "Body shell incl. floor and bulkheads. Origin on the ground, midway between axles.",
+  "source": {
+    "kind": "rodin",
+    "spec_ref": "SPEC-CH-001 rev C",
+    "placeholder": true
+  },
+  "pivot": {
+    "type": "vehicle_origin"
+  },
+  "bounds": {
+    "min": [
+      -2.6,
+      -0.7,
+      0.03
+    ],
+    "max": [
+      2.9,
+      0.7,
+      0.95
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 120.0,
+  "materials": [
+    {
+      "slot": "M_Body_Paint",
+      "paintable": true,
+      "mask_channel": "R",
+      "default_instance": "MI_Body_Base"
+    },
+    {
+      "slot": "M_Body_Carbon",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 2,
+    "names": [
+      "UV_Main",
+      "UV_Livery"
+    ],
+    "livery_channel": 1,
+    "livery_max_overlap": 0.01
+  },
+  "sockets": [
+    {
+      "name": "front_wing_mount",
+      "location": [
+        2.85,
+        0,
+        0.08
+      ]
+    },
+    {
+      "name": "rear_wing_mount",
+      "location": [
+        -2.55,
+        0,
+        0.95
+      ]
+    },
+    {
+      "name": "wheel_fl",
+      "location": [
+        1.8,
+        0.8,
+        0.33
+      ]
+    },
+    {
+      "name": "wheel_fr",
+      "location": [
+        1.8,
+        -0.8,
+        0.33
+      ],
+      "rotation_deg": [
+        0,
+        0,
+        180
+      ]
+    },
+    {
+      "name": "wheel_rl",
+      "location": [
+        -1.8,
+        0.8,
+        0.33
+      ]
+    },
+    {
+      "name": "wheel_rr",
+      "location": [
+        -1.8,
+        -0.8,
+        0.33
+      ],
+      "rotation_deg": [
+        0,
+        0,
+        180
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 150000,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 40000,
+        "screen_size": 0.3
+      }
+    ]
+  }
+}

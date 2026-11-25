@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nodrone.local/schemas/assembly-contract-1.0.json",
+  "title": "Nodrone assembly contract v1.0",
+  "description": "A buildable variant: which part versions, how they mount (socket to socket), and the livery.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "assembly_id",
+    "variant",
+    "parts"
+  ],
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    }
+  },
+  "properties": {
+    "contract_version": {
+      "const": "1.0"
+    },
+    "assembly_id": {
+      "type": "string",
+      "pattern": "^ASM_[A-Za-z0-9_]+$"
+    },
+    "variant": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "instance",
+          "part_id",
+          "version"
+        ],
+        "properties": {
+          "instance": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "part_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^\\d+(\\.(\\d+|\\*)){0,2}$|^\\d+\\.\\*$",
+            "description": "exact 1.2.0, or 1.* / 1.2.*"
+          },
+          "parent": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "instance",
+              "socket"
+            ],
+            "properties": {
+              "instance": {
+                "type": "string"
+              },
+              "socket": {
+                "type": "string"
+              }
+            }
+          },
+          "child_socket": {
+            "type": "string",
+            "description": "defaults to the part's attaches_to.via_socket"
+          }
+        }
+      }
+    },
+    "livery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "slots"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "instance": {
+                "type": "string",
+                "pattern": "^MI_[A-Za-z0-9_]+$"
+              },
+              "base_color": {
+                "$ref": "#/$defs/color"
+              },
+              "roughness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "metallic": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "mask_colors": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "R": {
+                    "$ref": "#/$defs/color"
+                  },
+                  "G": {
+                    "$ref": "#/$defs/color"
+                  },
+                  "B": {
+                    "$ref": "#/$defs/color"
+                  },
+                  "A": {
+                    "$ref": "#/$defs/color"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "decals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "texture",
+              "slot"
+            ],
+            "properties": {
+              "texture": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string"
+              },
+              "uv_rect": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/vec3"
+        },
+        "max": {
+          "$ref": "#/$defs/vec3"
+        },
+        "tolerance_m": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "description": "Optional overall size the assembled car must fit (e.g. regulation box)."
+    }
+  }
+}

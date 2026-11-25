@@ -1,0 +1,64 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_Wheel",
+  "version": "1.0.0",
+  "category": "wheel",
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "description": "Tyre + rim, one asset used on all four corners (right side via 180 deg socket).",
+  "source": {
+    "kind": "cad",
+    "file": "cad/wheel_18in.step"
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "origin = hub centre"
+  },
+  "bounds": {
+    "min": [
+      -0.33,
+      -0.18,
+      -0.33
+    ],
+    "max": [
+      0.33,
+      0.18,
+      0.33
+    ]
+  },
+  "mass_kg": 11.5,
+  "materials": [
+    {
+      "slot": "M_Tyre",
+      "paintable": false
+    },
+    {
+      "slot": "M_Rim",
+      "paintable": true
+    }
+  ],
+  "uv": {
+    "channel_count": 2,
+    "livery_channel": 1
+  },
+  "sockets": [
+    {
+      "name": "hub",
+      "location": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "hub"
+  },
+  "lods": {
+    "strategy": "nanite"
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "contract_version": "1.0",
+  "assembly_id": "ASM_OpenWheel_Base",
+  "variant": "team_blue",
+  "parts": [
+    {
+      "instance": "body",
+      "part_id": "SM_Body",
+      "version": "1.*"
+    },
+    {
+      "instance": "rear_wing",
+      "part_id": "SM_RearWing",
+      "version": "1.0.0",
+      "parent": {
+        "instance": "body",
+        "socket": "rear_wing_mount"
+      }
+    },
+    {
+      "instance": "wheel_fl",
+      "part_id": "SM_Wheel",
+      "version": "1.*",
+      "parent": {
+        "instance": "body",
+        "socket": "wheel_fl"
+      }
+    },
+    {
+      "instance": "wheel_fr",
+      "part_id": "SM_Wheel",
+      "version": "1.*",
+      "parent": {
+        "instance": "body",
+        "socket": "wheel_fr"
+      }
+    },
+    {
+      "instance": "wheel_rl",
+      "part_id": "SM_Wheel",
+      "version": "1.*",
+      "parent": {
+        "instance": "body",
+        "socket": "wheel_rl"
+      }
+    },
+    {
+      "instance": "wheel_rr",
+      "part_id": "SM_Wheel",
+      "version": "1.*",
+      "parent": {
+        "instance": "body",
+        "socket": "wheel_rr"
+      }
+    }
+  ],
+  "livery": {
+    "name": "Team Blue 2026",
+    "slots": {
+      "M_Body_Paint": {
+        "instance": "MI_Body_TeamBlue",
+        "mask_colors": {
+          "R": "#0B3D91",
+          "G": "#FFFFFF",
+          "B": "#F2A900"
+        },
+        "roughness": 0.25,
+        "metallic": 0.1
+      },
+      "M_RearWing_Paint": {
+        "base_color": "#0B3D91"
+      },
+      "M_Rim": {
+        "base_color": "#1A1A1A",
+        "metallic": 0.9
+      }
+    },
+    "decals": [
+      {
+        "texture": "T_Decal_Sponsor01",
+        "slot": "M_Body_Paint",
+        "uv_rect": [
+          0.1,
+          0.6,
+          0.4,
+          0.75
+        ]
+      }
+    ]
+  },
+  "envelope": {
+    "min": [
+      -3.0,
+      -1.0,
+      0.0
+    ],
+    "max": [
+      3.0,
+      1.0,
+      1.35
+    ]
+  }
+}
