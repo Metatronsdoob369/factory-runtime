@@ -1,0 +1,21 @@
+{
+  "ticketId": "TKT-006",
+  "timestamp": "2026-11-25T11:21:41.131Z",
+  "worktree": "/home/themachinist/factory_runtime/worktrees/TKT-006",
+  "branch": "feat/TKT-006",
+  "headCommit": "47cf5cd6f8000d29e6ea9d3d3891d24c1a3acbbd",
+  "diffScope": "main...HEAD",
+  "lockedOraclePassed": true,
+  "ticketEvalsPassed": true,
+  "liveDemoPassed": true,
+  "liveDemoManifest": "factory/04_proof/TKT-006/DEMO_MANIFEST.md",
+  "liveDemoArtifacts": [
+    "demo/library_index.json",
+    "demo/exported_manifest.json",
+    "demo/showme.json",
+    "demo/quarantine_cm_report.json",
+    "demo/exported_part.json",
+    "demo/preview.png"
+  ],
+  "reviewLoop": "CONVERGED"
+}

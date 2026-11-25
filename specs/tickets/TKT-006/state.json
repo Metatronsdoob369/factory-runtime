@@ -1,0 +1,18 @@
+{
+  "ticketId": "TKT-006",
+  "currentRound": 1,
+  "maxRounds": 3,
+  "status": "CONVERGED",
+  "resolvedFindings": [],
+  "history": [
+    {
+      "round": 1,
+      "timestamp": "2026-11-25T11:21:41.125Z",
+      "diffScope": "main...HEAD",
+      "passedLockedOracle": true,
+      "passedTicketEvals": true,
+      "totalFindings": 0,
+      "blockingFindings": 0
+    }
+  ]
+}
