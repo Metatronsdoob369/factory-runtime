@@ -127,6 +127,18 @@ function parseBoardRow(ticketId: string): { status: string; feature: string; tra
   return null;
 }
 
+function formatJobTitle(ticketId: string, raw: string): string {
+  let clean = raw
+    .replace(/^#+\s*/, "")
+    .replace(/^Requirements\s+Document\s*(?:\(RD\))?\s*[—–:-]*\s*/i, "")
+    .replace(/^RD\s*[—–:-]+\s*/i, "")
+    .replace(new RegExp(`^${ticketId}\\s*[—–:·|-]*\\s*`, "i"), "")
+    .replace(/^TKT-\d+\s*[—–:·|-]*\s*/i, "")
+    .trim();
+  if (!clean) clean = ticketId;
+  return clean.length > 52 ? `${clean.slice(0, 49).trimEnd()}...` : clean;
+}
+
 function findShowmeImage(ticketId: string): string | null {
   const demoDir = path.join(FACTORY_ROOT, "factory", "04_proof", ticketId, "demo");
   if (!fs.existsSync(demoDir)) return null;
@@ -157,7 +169,7 @@ async function pushTicket(ticketId: string, statusOverride?: string): Promise<vo
   const manifest = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf-8").trim() : "";
 
   const status = statusOverride || (board ? mapBoardStatusToNoco(board.status) : "Active");
-  const jobTitle = (rd?.titleLine || board?.feature || ticketId).replace(/^RD\s*[—–-]\s*/i, "").slice(0, 120);
+  const jobTitle = formatJobTitle(ticketId, rd?.titleLine || board?.feature || ticketId);
   const commit = proof?.headCommit ? String(proof.headCommit).slice(0, 10) : findShippedCommit(ticketId);
   const today = new Date().toISOString().slice(0, 10);
 
