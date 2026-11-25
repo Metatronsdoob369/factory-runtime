@@ -187,16 +187,7 @@ function main(): void {
   fs.writeFileSync(CARDS_PATH, JSON.stringify(cards, null, 2) + "\n", "utf-8");
   console.log(`[SHOWME] Published ${ticketId} to Factory Showroom (${SHOWROOM_URL})`);
 
-  // Sync card + visual Proof attachment to Bot Teams NocoDB Kanban & Gallery (best-effort)
-  const nocoStatus = status === "shipped" ? "Done" : "Waiting on me";
-  const nocoRes = run("bun", ["scripts/nocodb-sync.ts", "push", ticketId, "--status", nocoStatus]);
-  if (nocoRes.status === 0 && nocoRes.stdout?.trim()) {
-    console.log(nocoRes.stdout.trim());
-  } else if (nocoRes.stderr?.trim()) {
-    console.warn(`[SHOWME] NocoDB sync skipped: ${nocoRes.stderr.trim()}`);
-  }
-
-  // Sync card + visual Proof attachment to Bot Teams NocoDB Kanban & Gallery (best-effort)
+  // Sync card + visual Proof attachment to Factory Runtime NocoDB Kanban & Gallery (best-effort)
   const nocoStatus = status === "shipped" ? "Done" : "Waiting on me";
   const nocoRes = run("bun", ["scripts/nocodb-sync.ts", "push", ticketId, "--status", nocoStatus]);
   if (nocoRes.status === 0 && nocoRes.stdout?.trim()) {

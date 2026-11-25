@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Bidirectional sync between factory_runtime and Bot Teams NocoDB (http://127.0.0.1:8091).
+ * Bidirectional sync between factory_runtime and Factory Runtime NocoDB (http://127.0.0.1:8091).
  *
  * Commands:
  *   bun scripts/nocodb-sync.ts push <TKT_ID> [--status Queued|Active|"Waiting on me"|Done]
@@ -231,14 +231,14 @@ async function syncAll(): Promise<void> {
   for (const id of ids) {
     await pushTicket(id);
   }
-  console.log(`[NOCODB] Synced ${ids.length} board ticket(s) to Bot Teams / Jobs (${NOCODB_URL}).`);
+  console.log(`[NOCODB] Synced ${ids.length} board ticket(s) to Factory Runtime / Tickets (${NOCODB_URL}).`);
 }
 
 async function pullQueued(): Promise<void> {
   const res = await nocoFetch(`/api/v2/tables/${TABLE_ID}/records?where=(Status,eq,Queued)&limit=50`);
   const rows = res?.list || [];
   if (rows.length === 0) {
-    console.log("[NOCODB] No 'Queued' jobs in Bot Teams / Jobs right now.");
+    console.log("[NOCODB] No 'Queued' tickets in Factory Runtime / Tickets right now.");
     return;
   }
   console.log(`[NOCODB] Found ${rows.length} Queued job(s):`);
