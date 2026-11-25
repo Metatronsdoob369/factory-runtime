@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nodrone.local/schemas/assembly-contract-1.0.json",
-  "title": "Nodrone assembly contract v1.0",
+  "$id": "https://factory-mesh-pipeline.local/schemas/assembly-contract-1.0.json",
+  "title": "Factory_Mesh_Pipeline assembly contract v1.0",
   "description": "A buildable variant: which part versions, how they mount (socket to socket), and the livery.",
   "type": "object",
   "additionalProperties": false,

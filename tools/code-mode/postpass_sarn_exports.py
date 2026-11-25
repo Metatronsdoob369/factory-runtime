@@ -26,9 +26,9 @@ def parse_args():
     p.add_argument("--target-length-m", type=float, default=5.277)
     p.add_argument("--target-tris", type=int, default=100000)
     p.add_argument("--print-length-mm", type=float, default=200.0)
-    # Optional Nodrone contract validation gate (backward-compatible: default None)
+    # Optional Factory_Mesh_Pipeline contract validation gate (backward-compatible: default None)
     p.add_argument("--validate-parts-dir", default=None,
-                   help="Run Nodrone part validator on this parts directory before post-pass")
+                   help="Run Factory_Mesh_Pipeline part validator on this parts directory before post-pass")
     p.add_argument("--validate-assembly", default=None,
                    help="Assembly JSON to validate alongside --validate-parts-dir")
     return p.parse_args(argv)
@@ -110,14 +110,14 @@ def main():
     args = parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
 
-    # ── Optional Nodrone part-validator gate ────────────────────────────────
+    # ── Optional Factory_Mesh_Pipeline part-validator gate ──────────────────
     # Runs before any mesh work so a contract failure stops the post-pass early.
     contract_validation = None
     if args.validate_parts_dir:
         import subprocess
         validator_py = os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
-            "..", "part-validator", "nodrone_contract", "nodrone_part_validator.py",
+            "..", "factory_mesh_pipeline", "contract", "part_validator.py",
         )
         val_report_path = os.path.join(args.out_dir, "_contract_validation.json")
         cmd = [sys.executable, validator_py,
@@ -141,7 +141,7 @@ def main():
         }
         if result.returncode != 0:
             raise SystemExit(
-                f"[postpass] Nodrone contract validation failed "
+                f"[postpass] Factory_Mesh_Pipeline contract validation failed "
                 f"({val_data.get('failed', '?')} part(s) failed). "
                 f"See {val_report_path}"
             )

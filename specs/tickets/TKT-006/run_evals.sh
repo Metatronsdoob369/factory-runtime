@@ -4,28 +4,33 @@ set -euo pipefail
 WORKTREE="${1:-$(pwd)}"
 cd "$WORKTREE"
 
-TOOLS_DIR="$WORKTREE/tools/part-validator/nodrone_tools"
-ADDON="$TOOLS_DIR/nodrone_part_tools.py"
-GATE="$TOOLS_DIR/nodrone_library_gate.py"
+TOOLS_DIR="$WORKTREE/tools/factory_mesh_pipeline/tools"
+ADDON="$TOOLS_DIR/blender_part_tools.py"
+GATE="$TOOLS_DIR/library_gate.py"
 README="$TOOLS_DIR/README.md"
-CONTRACT_DIR="$WORKTREE/tools/part-validator/nodrone_contract"
-VALIDATOR="$CONTRACT_DIR/nodrone_part_validator.py"
-TEST_FILE="$WORKTREE/tests/unit/nodrone-tools-gate.test.ts"
+CONTRACT_DIR="$WORKTREE/tools/factory_mesh_pipeline/contract"
+VALIDATOR="$CONTRACT_DIR/part_validator.py"
+TEST_FILE="$WORKTREE/tests/unit/factory-mesh-gate.test.ts"
 BLENDER_BIN="${BLENDER_BIN:-/mnt/c/Tools/Blender 5.2/blender.exe}"
 
-echo "[TKT-006] Check 1: required files, Python syntax, and untouched nodrone_contract/"
+echo "[TKT-006] Check 1: required files, Python syntax, zero legacy nodrone strings, and untouched contract/"
 for f in "$ADDON" "$GATE" "$README" "$TEST_FILE"; do
   [[ -f "$f" ]] || { echo "[TKT-006 FAIL] Missing required file: $f" >&2; exit 1; }
 done
 python3 -m py_compile "$ADDON" "$GATE"
-if git diff --name-only main...HEAD | grep -q "^tools/part-validator/nodrone_contract/"; then
-  echo "[TKT-006 FAIL] Upstream nodrone_contract/ must not be modified!" >&2
+if grep -rni "nodrone" "$ADDON" "$GATE" "$README" "$TEST_FILE" >/dev/null 2>&1; then
+  echo "[TKT-006 FAIL] Found legacy 'nodrone' reference in Factory_Mesh_Pipeline files!" >&2
+  grep -rni "nodrone" "$ADDON" "$GATE" "$README" "$TEST_FILE" >&2
+  exit 1
+fi
+if git diff --name-only main...HEAD | grep -q "^tools/factory_mesh_pipeline/contract/"; then
+  echo "[TKT-006 FAIL] Upstream contract/ must not be modified on feat/TKT-006!" >&2
   exit 1
 fi
 
 echo "[TKT-006] Check 2: static verification of --python-exit-code 1 and contracts_only_args"
-grep -q -- "--python-exit-code" "$ADDON" || { echo "[TKT-006 FAIL] nodrone_part_tools.py missing --python-exit-code 1" >&2; exit 1; }
-grep -q -- "--parts {contract} --contracts-only" "$GATE" || { echo "[TKT-006 FAIL] nodrone_library_gate.py missing fixed contracts_only_args (--parts {contract} --contracts-only)" >&2; exit 1; }
+grep -q -- "--python-exit-code" "$ADDON" || { echo "[TKT-006 FAIL] blender_part_tools.py missing --python-exit-code 1" >&2; exit 1; }
+grep -q -- "--parts {contract} --contracts-only" "$GATE" || { echo "[TKT-006 FAIL] library_gate.py missing fixed contracts_only_args (--parts {contract} --contracts-only)" >&2; exit 1; }
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -34,7 +39,7 @@ echo "[TKT-006] Check 3: Gate contracts_only mode passes on canonical SM_RearWin
 python3 - "$TOOLS_DIR" "$VALIDATOR" "$CONTRACT_DIR/examples/parts/SM_RearWing.part.json" "$TMP/co_report.json" <<'PY'
 import sys, os
 sys.path.insert(0, sys.argv[1])
-from nodrone_library_gate import Gate
+from library_gate import Gate
 g = Gate(library=os.path.join(os.path.dirname(sys.argv[4]), "lib_co"), validator=sys.argv[2])
 ok, log = g.run_validator(sys.argv[3], sys.argv[3], sys.argv[4], contracts_only=True)
 assert ok is True, f"contracts_only failed: {log}"
@@ -50,9 +55,9 @@ import sys, os, json, importlib.util, bpy
 argv = sys.argv[sys.argv.index("--") + 1:]
 addon_path, glb_path, spec_path, out_good, out_bad_cm = argv
 
-spec = importlib.util.spec_from_file_location("nodrone_part_tools", addon_path)
+spec = importlib.util.spec_from_file_location("blender_part_tools", addon_path)
 mod = importlib.util.module_from_spec(spec)
-sys.modules["nodrone_part_tools"] = mod
+sys.modules["blender_part_tools"] = mod
 spec.loader.exec_module(mod)
 mod.register()
 
@@ -68,7 +73,7 @@ def run_export(scale_factor, out_dir):
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
     spec_doc = json.load(open(spec_path, encoding="utf-8"))
-    s = root.nodrone_part
+    s = root.factory_mesh_part
     s.part_id = spec_doc["part_id"]
     s.version = spec_doc["version"]
     s.category = spec_doc["category"]
@@ -115,7 +120,6 @@ PY
   "$(wslpath -w "$TMP/staging_good")" \
   "$(wslpath -w "$TMP/staging_cm")"
 
-# Assert pure v1.0 sidecar (no forbidden keys) & separate manifest
 python3 - "$TMP/staging_good/SM_RearWing.part.json" "$TMP/staging_good/SM_RearWing.manifest.json" <<'PY'
 import json, sys
 doc = json.load(open(sys.argv[1]))
@@ -133,7 +137,6 @@ assert man.get("files") and man["files"][0]["sha256"], "Manifest missing file sh
 print("Sidecar & manifest v1.0 schema structure verified")
 PY
 
-# Run Gate on GOOD staging -> MUST PUBLISH + populate paintable_slots
 python3 "$GATE" \
   --staging "$TMP/staging_good" \
   --library "$TMP/library" \
@@ -150,7 +153,6 @@ assert "mount" in p["sockets"], f"sockets missing: {p}"
 print("Library publish + index.json verified:", p)
 PY
 
-# Run Gate on CM-SCALED staging (spec bounds preserved!) -> MUST REJECT & QUARANTINE with BOUNDS
 set +e
 python3 "$GATE" \
   --staging "$TMP/staging_cm" \

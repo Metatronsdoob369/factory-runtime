@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# validate-parts.sh — Nodrone Part Validator wrapper
-# Runs nodrone_part_validator.py in --contracts-only (plain Python) or
+# validate-parts.sh — Factory_Mesh_Pipeline Part Validator wrapper
+# Runs part_validator.py in --contracts-only (plain Python) or
 # headless Blender 5.2 mode with fail-closed --python-exit-code 1.
 #
 # Exit codes: 0 = all pass, 1 = validation failure, 2 = usage error
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VALIDATOR="$SCRIPT_DIR/nodrone_contract/nodrone_part_validator.py"
+VALIDATOR="$SCRIPT_DIR/contract/part_validator.py"
 BLENDER_DEFAULT="/mnt/c/Tools/Blender 5.2/blender.exe"
 BLENDER_BIN="${BLENDER_BIN:-$BLENDER_DEFAULT}"
 
@@ -144,7 +144,7 @@ else
   BLENDER_ARGS+=(--report "$WIN_REPORT")
   [[ -n "$STRICT_FLAG" ]] && BLENDER_ARGS+=("$STRICT_FLAG")
 
-  echo "[validate-parts] Invoking: $BLENDER_BIN --background ... --python nodrone_part_validator.py"
+  echo "[validate-parts] Invoking: $BLENDER_BIN --background ... --python part_validator.py"
   "$BLENDER_BIN" "${BLENDER_ARGS[@]}"
   RC=$?
 fi

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-nodrone_part_validator.py  -  check exported parts and assemblies against the Nodrone contract.
+part_validator.py  -  check exported parts and assemblies against the Factory_Mesh_Pipeline contract.
 
 Canonical frame: meters, +Z up, +X forward, +Y left, ground at Z = 0 (Blender space).
 Each part ships as  <PartId>.glb|.gltf|.fbx|.blend  plus  <PartId>.part.json  (same folder).
 
 Inside Blender (full mesh checks):
-  blender --background --factory-startup --python nodrone_part_validator.py -- \
+  blender --background --factory-startup --python part_validator.py -- \
       --parts ./library --assembly ./ASM_Car.json --report report.json
-With the bpy pip module:            python nodrone_part_validator.py --parts ./library ...
+With the bpy pip module:            python part_validator.py --parts ./library ...
 Plain Python (contracts/assembly only, CI-friendly):
-  python nodrone_part_validator.py --parts ./library --assembly ./ASM_Car.json --contracts-only
+  python part_validator.py --parts ./library --assembly ./ASM_Car.json --contracts-only
 Exit code 0 = all pass, 1 = at least one error (or warning with --strict), 2 = usage error.
 """
 import sys, os, re, json, math, glob, argparse
@@ -549,7 +549,7 @@ def check_assembly(a, library, rep, asm_schema):
 # ------------------------------------------------------------------ main
 def _args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    ap = argparse.ArgumentParser(description="Validate Nodrone parts and assemblies")
+    ap = argparse.ArgumentParser(description="Validate Factory_Mesh_Pipeline parts and assemblies")
     ap.add_argument("--parts", nargs="*", default=[], help="folders and/or files (.glb/.gltf/.fbx/.blend/.part.json)")
     ap.add_argument("--assembly", nargs="*", default=[], help="assembly contract JSON file(s)")
     ap.add_argument("--schemas", default=os.path.join(HERE, "schemas"))

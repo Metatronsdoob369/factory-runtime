@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nodrone.local/schemas/part-contract-1.0.json",
-  "title": "Nodrone part contract v1.0",
+  "$id": "https://factory-mesh-pipeline.local/schemas/part-contract-1.0.json",
+  "title": "Factory_Mesh_Pipeline part contract v1.0",
   "description": "Sidecar metadata for one reusable part (<PartId>.part.json next to <PartId>.glb/.fbx). Canonical frame: meters, +Z up, +X forward, +Y left, ground at Z=0. Values are in that frame, in the part's own local space.",
   "type": "object",
   "additionalProperties": false,

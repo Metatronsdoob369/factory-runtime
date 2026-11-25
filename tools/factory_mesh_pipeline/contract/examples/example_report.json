@@ -6,7 +6,7 @@
     {
       "kind": "part",
       "name": "SM_Body",
-      "file": "/home/user/workspace/nodrone_contract/examples/parts/SM_Body.fbx",
+      "file": "/home/user/workspace/factory_mesh_pipeline/contract/examples/parts/SM_Body.fbx",
       "status": "pass",
       "errors": [],
       "warnings": [
@@ -51,7 +51,7 @@
     {
       "kind": "part",
       "name": "SM_RearWing",
-      "file": "/home/user/workspace/nodrone_contract/examples/parts/SM_RearWing.glb",
+      "file": "/home/user/workspace/factory_mesh_pipeline/contract/examples/parts/SM_RearWing.glb",
       "status": "pass",
       "errors": [],
       "warnings": [],
@@ -86,7 +86,7 @@
     {
       "kind": "part",
       "name": "SM_Wheel",
-      "file": "/home/user/workspace/nodrone_contract/examples/parts/SM_Wheel.glb",
+      "file": "/home/user/workspace/factory_mesh_pipeline/contract/examples/parts/SM_Wheel.glb",
       "status": "pass",
       "errors": [],
       "warnings": [],
@@ -121,7 +121,7 @@
     {
       "kind": "assembly",
       "name": "ASM_OpenWheel_Base",
-      "file": "/home/user/workspace/nodrone_contract/examples/ASM_OpenWheel_Base.json",
+      "file": "/home/user/workspace/factory_mesh_pipeline/contract/examples/ASM_OpenWheel_Base.json",
       "status": "pass",
       "errors": [],
       "warnings": [],

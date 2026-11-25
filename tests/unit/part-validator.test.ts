@@ -1,7 +1,7 @@
 /**
  * tests/unit/part-validator.test.ts
  *
- * Integration tests for tools/part-validator/validate-parts.sh
+ * Integration tests for tools/factory_mesh_pipeline/validate-parts.sh
  *
  * Test matrix:
  *   1. Usage error exits 2 when no --parts / --assembly given.
@@ -25,8 +25,8 @@ import { join }                   from "path";
 // ── Paths ────────────────────────────────────────────────────────────────────
 
 const ROOT         = join(import.meta.dir, "../..");
-const WRAPPER      = join(ROOT, "tools/part-validator/validate-parts.sh");
-const CONTRACT_DIR = join(ROOT, "tools/part-validator/nodrone_contract");
+const WRAPPER      = join(ROOT, "tools/factory_mesh_pipeline/validate-parts.sh");
+const CONTRACT_DIR = join(ROOT, "tools/factory_mesh_pipeline/contract");
 const EXAMPLES_PARTS = join(CONTRACT_DIR, "examples/parts");
 const EXAMPLES_ASM   = join(CONTRACT_DIR, "examples/ASM_OpenWheel_Base.json");
 const BAD_PARTS      = join(CONTRACT_DIR, "tests/bad_parts");

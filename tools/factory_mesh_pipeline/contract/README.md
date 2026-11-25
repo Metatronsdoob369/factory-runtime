@@ -1,4 +1,4 @@
-# Nodrone part & assembly contract v1.0
+# Factory_Mesh_Pipeline part & assembly contract v1.0
 
 Canonical frame for every part: meters, +Z up, +X forward, +Y left, ground at Z = 0
 (Blender space). Your post-pass converts to Unreal (cm) or glTF (Y-up) on export.
@@ -6,15 +6,15 @@ Canonical frame for every part: meters, +Z up, +X forward, +Y left, ground at Z 
 ## Files
 - schemas/part-contract-1.0.schema.json      one sidecar per part: <PartId>.part.json next to <PartId>.glb/.fbx
 - schemas/assembly-contract-1.0.schema.json  one per buildable variant (parts, socket mounts, livery)
-- nodrone_part_validator.py                  validator (Blender for mesh checks, plain Python for contracts)
+- part_validator.py                          validator (Blender for mesh checks, plain Python for contracts)
 - examples/                                  SM_Body (FBX, with LOD1), SM_RearWing + SM_Wheel (GLB), ASM_OpenWheel_Base
 - tests/bad_parts/                           a deliberately broken wing (cm scale, wrong slot, stacked UVs, no socket)
 - tests/build_test_parts.py                  regenerates the example meshes
 
 ## Run
-  blender --background --factory-startup --python nodrone_part_validator.py -- \
+  blender --background --factory-startup --python part_validator.py -- \
       --parts ./library --assembly ./assemblies/*.json --report report.json
-  python nodrone_part_validator.py --parts ./library --assembly ./assemblies/*.json --contracts-only
+  python part_validator.py --parts ./library --assembly ./assemblies/*.json --contracts-only
 Flags: --strict (warnings fail), --schemas DIR. Exit 0 = pass, 1 = fail. Report is JSON.
 
 ## In-file conventions the validator expects

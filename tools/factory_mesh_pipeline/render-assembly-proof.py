@@ -74,7 +74,7 @@ def do_import(mesh_path):
 
 
 # ---------------------------------------------------------------------------
-# Socket transform math (matches nodrone_part_validator.py conventions)
+# Socket transform math (matches part_validator.py conventions)
 # ---------------------------------------------------------------------------
 
 def euler_to_matrix4(rot_deg):
