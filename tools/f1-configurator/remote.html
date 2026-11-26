@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SARN+ Pit-Wall Mobile Remote</title>
+  <style>
+    :root {
+      --bg: #070a10;
+      --card: rgba(15, 22, 34, 0.92);
+      --border: rgba(130, 175, 230, 0.18);
+      --text: #eef4fc;
+      --muted: #8496b2;
+      --copper: #de6c2c;
+      --cyan: #3ee8f2;
+      --ok: #2dd4bf;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      min-height: 100%;
+      background: radial-gradient(circle at 20% 0%, #101b2d 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--sans);
+      overscroll-behavior: none;
+    }
+    body {
+      padding: calc(env(safe-area-inset-top, 12px) + 10px) 14px calc(env(safe-area-inset-bottom, 16px) + 22px);
+      max-width: 540px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      background: linear-gradient(135deg, #d4662a, #ff8a3d);
+      color: #fff;
+      font-weight: 900;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 6px 9px;
+      border-radius: 8px;
+    }
+    .title { font-size: 14px; font-weight: 800; letter-spacing: 0.02em; }
+    .sub { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .status-pill.live {
+      color: var(--ok);
+      border-color: rgba(45, 212, 191, 0.45);
+      background: rgba(45, 212, 191, 0.12);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .status-pill.live .dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .card-head span:last-child { color: var(--cyan); font-family: var(--mono); }
+
+    /* Touch Orbit Pad */
+    .orbit-pad {
+      position: relative;
+      height: 138px;
+      border-radius: 12px;
+      background:
+        linear-gradient(rgba(62, 232, 242, 0.06) 1px, transparent 1px) 0 0 / 24px 24px,
+        linear-gradient(90deg, rgba(62, 232, 242, 0.06) 1px, transparent 1px) 0 0 / 24px 24px,
+        radial-gradient(circle at center, rgba(222, 108, 44, 0.14), rgba(5, 8, 14, 0.92));
+      border: 1px solid rgba(62, 232, 242, 0.28);
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      user-select: none;
+      overflow: hidden;
+    }
+    .orbit-pad.touching {
+      border-color: var(--copper);
+      box-shadow: inset 0 0 28px rgba(222, 108, 44, 0.24);
+    }
+    .orbit-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #d7e6fa;
+      pointer-events: none;
+    }
+    .orbit-hint {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: var(--mono);
+      pointer-events: none;
+    }
+    .zoom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* Segmented */
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: rgba(5, 8, 14, 0.72);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      padding: 11px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--copper);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(222, 108, 44, 0.42);
+    }
+
+    /* Kit Skin Buttons */
+    .skin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .skin-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .skin-btn:active { transform: scale(0.985); }
+    .skin-btn.active {
+      border-color: var(--copper);
+      background: rgba(222, 108, 44, 0.18);
+      box-shadow: 0 0 0 1px rgba(222, 108, 44, 0.35);
+    }
+    .skin-left { display: flex; align-items: center; gap: 11px; }
+    .swatch {
+      display: inline-flex;
+      width: 26px;
+      height: 18px;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      flex-shrink: 0;
+    }
+    .swatch span { flex: 1; }
+    .skin-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .skin-btn.active .skin-tag { color: var(--cyan); }
+
+    /* Grid Buttons */
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .pill-btn {
+      padding: 12px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.08s ease;
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn.active {
+      border-color: var(--cyan);
+      background: rgba(62, 232, 242, 0.16);
+      color: #fff;
+    }
+    .pill-btn.active-copper {
+      border-color: var(--copper);
+      background: rgba(222, 108, 44, 0.22);
+      color: #fff;
+    }
+
+    /* Sliders */
+    .slider-block { margin-top: 10px; }
+    .slider-block:first-child { margin-top: 0; }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .slider-top .val { font-family: var(--mono); color: var(--cyan); }
+    input[type="range"] {
+      width: 100%;
+      height: 28px;
+      accent-color: var(--copper);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="badge">SARN+</div>
+      <div>
+        <div class="title">Pit-Wall Remote</div>
+        <div class="sub" id="peer-sub">Connecting to studio display…</div>
+      </div>
+    </div>
+    <div class="status-pill" id="status-pill">
+      <span class="dot"></span>
+      <span id="status-text">LINKING</span>
+    </div>
+  </header>
+
+  <!-- On-Demand 4K Kit Switcher -->
+  <section class="card">
+    <div class="card-head">
+      <span>On-Demand 4K Kit Change</span>
+      <span>INSTANT SWAP</span>
+    </div>
+    <div class="skin-list" id="skin-list">
+      <button class="skin-btn active" data-skin="babyblue_copper">
+        <span class="skin-left">
+          <span class="swatch"><span style="background:#68bae8"></span><span style="background:#d4662a"></span></span>
+          <span>Baby Blue + Liquid Copper</span>
+        </span>
+        <span class="skin-tag">HERO</span>
+      </button>
+      <button class="skin-btn" data-skin="teal_copper">
+        <span class="skin-left">
+          <span class="swatch"><span style="background:#0c8688"></span><span style="background:#de6c2c"></span></span>
+          <span>Racing Teal + Liquid Copper</span>
+        </span>
+        <span class="skin-tag">WORKS</span>
+      </button>
+      <button class="skin-btn" data-skin="copper_cyan">
+        <span class="skin-left">
+          <span class="swatch"><span style="background:#b85a26"></span><span style="background:#3ee8f2"></span></span>
+          <span>Liquid Copper + Ice Cyan</span>
+        </span>
+        <span class="skin-tag">REVEAL</span>
+      </button>
+      <button class="skin-btn" data-skin="obsidian_chrome">
+        <span class="skin-left">
+          <span class="swatch"><span style="background:#11151d"></span><span style="background:#eb6c1c"></span></span>
+          <span>Obsidian Stealth + Chrome</span>
+        </span>
+        <span class="skin-tag">NIGHT</span>
+      </button>
+      <button class="skin-btn" data-skin="glacier_works">
+        <span class="skin-left">
+          <span class="swatch"><span style="background:#e6ebf2"></span><span style="background:#c4581e"></span></span>
+          <span>Glacier Pearl + Copper</span>
+        </span>
+        <span class="skin-tag">AERO</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Live Touch Orbit Trackpad -->
+  <section class="card">
+    <div class="card-head">
+      <span>Live 3D Orbit Trackpad</span>
+      <span>60 FPS WS</span>
+    </div>
+    <div class="orbit-pad" id="orbit-pad">
+      <div class="orbit-label">Drag Thumb to Orbit Car</div>
+      <div class="orbit-hint">Two-finger pinch or buttons to zoom</div>
+    </div>
+    <div class="zoom-row">
+      <button class="pill-btn" id="btn-zoom-in">Zoom In +</button>
+      <button class="pill-btn" id="btn-zoom-out">Zoom Out −</button>
+    </div>
+  </section>
+
+  <!-- Camera Director -->
+  <section class="card">
+    <div class="card-head">
+      <span>Camera Director</span>
+      <span>6 ANGLES</span>
+    </div>
+    <div class="grid-3" id="cam-grid">
+      <button class="pill-btn active" data-cam="hero">Hero 3/4</button>
+      <button class="pill-btn" data-cam="front">Front Aero</button>
+      <button class="pill-btn" data-cam="side">Side Profile</button>
+      <button class="pill-btn" data-cam="rear">Rear Diffuser</button>
+      <button class="pill-btn" data-cam="top">Top Plan</button>
+      <button class="pill-btn" data-cam="cockpit">Cockpit</button>
+    </div>
+  </section>
+
+  <!-- Vehicle Spec & Show Controls -->
+  <section class="card">
+    <div class="card-head">
+      <span>Vehicle Spec & Show Deck</span>
+      <span>LIVE SYNC</span>
+    </div>
+    <div class="seg" id="spec-seg" style="margin-bottom:10px">
+      <button class="active" data-spec="concept">Concept SARN+ Wrap</button>
+      <button data-spec="modular">Modular CAD 2026</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:10px">
+      <button class="pill-btn" id="btn-turntable">Turntable</button>
+      <button class="pill-btn" id="btn-spin">Spin Wheels</button>
+      <button class="pill-btn" id="btn-sockets">Socket Gizmos</button>
+      <button class="pill-btn" id="btn-wire">Wireframe</button>
+    </div>
+    <div class="seg" id="lod-seg">
+      <button class="active" data-lod="1">LOD1 · Browser</button>
+      <button data-lod="0">LOD0 · CAD Hero</button>
+    </div>
+  </section>
+
+  <!-- Paint Finish & Explode Faders -->
+  <section class="card">
+    <div class="card-head">
+      <span>Finish & Socket Faders</span>
+      <span>PBR LIVE</span>
+    </div>
+    <div class="slider-block">
+      <div class="slider-top"><span>Paint Metallic</span><span class="val" id="val-metal">0.42</span></div>
+      <input type="range" id="slider-metal" min="0" max="1" step="0.02" value="0.42" />
+    </div>
+    <div class="slider-block">
+      <div class="slider-top"><span>Clearcoat Roughness</span><span class="val" id="val-rough">0.20</span></div>
+      <input type="range" id="slider-rough" min="0.05" max="0.85" step="0.02" value="0.20" />
+    </div>
+    <div class="slider-block">
+      <div class="slider-top"><span>Explode Sockets (Modular)</span><span class="val" id="val-explode">0%</span></div>
+      <input type="range" id="slider-explode" min="0" max="1" step="0.01" value="0" />
+    </div>
+  </section>
+
+  <script>
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${proto}//${location.host}/ws?role=remote`;
+    let ws = null;
+    let reconnectTimer = null;
+
+    const localState = {
+      spec: "concept",
+      wrapSkin: "babyblue_copper",
+      camera: "hero",
+      lod: 1,
+      explode: 0,
+      metal: 0.42,
+      rough: 0.20,
+      spinWheels: false,
+      turntable: false,
+      showSockets: false,
+      wireframe: false,
+    };
+
+    const SKIN_PBR = {
+      babyblue_copper: { metal: 0.42, rough: 0.20 },
+      teal_copper:     { metal: 0.56, rough: 0.21 },
+      copper_cyan:     { metal: 0.68, rough: 0.22 },
+      obsidian_chrome: { metal: 0.34, rough: 0.26 },
+      glacier_works:   { metal: 0.38, rough: 0.19 },
+    };
+
+    function vibrate(ms = 12) {
+      if (navigator.vibrate) try { navigator.vibrate(ms); } catch {}
+    }
+
+    function send(msg) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(msg));
+      }
+    }
+
+    function sendPatch(patch) {
+      Object.assign(localState, patch);
+      renderUI();
+      send({ type: "patch", patch });
+    }
+
+    function setConnected(ok, peers) {
+      const pill = document.getElementById("status-pill");
+      const txt = document.getElementById("status-text");
+      const sub = document.getElementById("peer-sub");
+      pill.classList.toggle("live", ok);
+      txt.textContent = ok ? "LINKED" : "OFFLINE";
+      if (!ok) {
+        sub.textContent = "Reconnecting to studio server…";
+      } else if (peers) {
+        sub.textContent = `${peers.viewers} studio display${peers.viewers === 1 ? "" : "s"} · ${peers.remotes} remote${peers.remotes === 1 ? "" : "s"}`;
+      }
+    }
+
+    function renderUI() {
+      document.querySelectorAll("#skin-list .skin-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.skin === localState.wrapSkin);
+      });
+      document.querySelectorAll("#cam-grid .pill-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.cam === localState.camera);
+      });
+      document.querySelectorAll("#spec-seg button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.spec === localState.spec);
+      });
+      document.querySelectorAll("#lod-seg button").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.lod) === Number(localState.lod));
+      });
+      document.getElementById("btn-turntable").classList.toggle("active-copper", !!localState.turntable);
+      document.getElementById("btn-spin").classList.toggle("active-copper", !!localState.spinWheels);
+      document.getElementById("btn-sockets").classList.toggle("active-copper", !!localState.showSockets);
+      document.getElementById("btn-wire").classList.toggle("active-copper", !!localState.wireframe);
+
+      document.getElementById("slider-metal").value = localState.metal;
+      document.getElementById("val-metal").textContent = Number(localState.metal).toFixed(2);
+      document.getElementById("slider-rough").value = localState.rough;
+      document.getElementById("val-rough").textContent = Number(localState.rough).toFixed(2);
+      document.getElementById("slider-explode").value = localState.explode;
+      document.getElementById("val-explode").textContent = `${Math.round(localState.explode * 100)}%`;
+    }
+
+    function connect() {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => setConnected(true);
+      ws.onclose = () => {
+        setConnected(false);
+        reconnectTimer = setTimeout(connect, 1200);
+      };
+      ws.onerror = () => { try { ws.close(); } catch {} };
+      ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.type === "hello") {
+          Object.assign(localState, msg.state || {});
+          renderUI();
+          setConnected(true, msg.peers);
+        } else if (msg.type === "peers") {
+          setConnected(true, msg);
+        } else if (msg.type === "patch" && msg.patch) {
+          Object.assign(localState, msg.patch);
+          renderUI();
+        }
+      };
+    }
+
+    // Kit skin taps
+    document.querySelectorAll("#skin-list .skin-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        vibrate(14);
+        const skin = btn.dataset.skin;
+        const pbr = SKIN_PBR[skin] || {};
+        sendPatch({ spec: "concept", wrapSkin: skin, ...pbr });
+      });
+    });
+
+    // Camera presets
+    document.querySelectorAll("#cam-grid .pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        vibrate(10);
+        sendPatch({ camera: btn.dataset.cam });
+      });
+    });
+
+    // Spec & LOD
+    document.querySelectorAll("#spec-seg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        vibrate(12);
+        sendPatch({ spec: btn.dataset.spec });
+      });
+    });
+    document.querySelectorAll("#lod-seg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        vibrate(10);
+        sendPatch({ lod: Number(btn.dataset.lod) });
+      });
+    });
+
+    // Toggles
+    document.getElementById("btn-turntable").addEventListener("click", () => {
+      vibrate(10);
+      sendPatch({ turntable: !localState.turntable });
+    });
+    document.getElementById("btn-spin").addEventListener("click", () => {
+      vibrate(10);
+      sendPatch({ spinWheels: !localState.spinWheels });
+    });
+    document.getElementById("btn-sockets").addEventListener("click", () => {
+      vibrate(10);
+      sendPatch({ showSockets: !localState.showSockets });
+    });
+    document.getElementById("btn-wire").addEventListener("click", () => {
+      vibrate(10);
+      sendPatch({ wireframe: !localState.wireframe });
+    });
+
+    // Sliders
+    document.getElementById("slider-metal").addEventListener("input", (e) => {
+      sendPatch({ metal: parseFloat(e.target.value) });
+    });
+    document.getElementById("slider-rough").addEventListener("input", (e) => {
+      sendPatch({ rough: parseFloat(e.target.value) });
+    });
+    document.getElementById("slider-explode").addEventListener("input", (e) => {
+      sendPatch({ explode: parseFloat(e.target.value) });
+    });
+
+    // Zoom buttons
+    document.getElementById("btn-zoom-in").addEventListener("click", () => {
+      vibrate(8);
+      send({ type: "orbit", dx: 0, dy: 0, dz: -0.65 });
+    });
+    document.getElementById("btn-zoom-out").addEventListener("click", () => {
+      vibrate(8);
+      send({ type: "orbit", dx: 0, dy: 0, dz: 0.65 });
+    });
+
+    // Smooth Touch & Mouse Orbit Trackpad (supports single-finger orbit + two-finger pinch zoom)
+    const pad = document.getElementById("orbit-pad");
+    let lastPt = null;
+    let lastPinch = null;
+    let lastSentAt = 0;
+
+    function emitOrbit(dx, dy, dz) {
+      const now = performance.now();
+      if (now - lastSentAt < 16 && dz === 0) return;
+      lastSentAt = now;
+      send({ type: "orbit", dx, dy, dz });
+    }
+
+    pad.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      pad.classList.add("touching");
+      if (e.touches.length === 1) {
+        lastPt = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        lastPinch = null;
+      } else if (e.touches.length === 2) {
+        lastPinch = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: false });
+
+    pad.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && lastPt) {
+        const dx = (e.touches[0].clientX - lastPt.x) * -0.011;
+        const dy = (e.touches[0].clientY - lastPt.y) * -0.007;
+        lastPt = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        emitOrbit(dx, dy, 0);
+      } else if (e.touches.length === 2 && lastPinch != null) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const dz = (lastPinch - dist) * 0.018;
+        lastPinch = dist;
+        emitOrbit(0, 0, dz);
+      }
+    }, { passive: false });
+
+    pad.addEventListener("touchend", (e) => {
+      if (e.touches.length === 0) {
+        pad.classList.remove("touching");
+        lastPt = null;
+        lastPinch = null;
+      }
+    });
+
+    // Desktop mouse drag support on trackpad too (handy for testing in browser!)
+    pad.addEventListener("mousedown", (e) => {
+      pad.classList.add("touching");
+      lastPt = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!lastPt) return;
+      const dx = (e.clientX - lastPt.x) * -0.011;
+      const dy = (e.clientY - lastPt.y) * -0.007;
+      lastPt = { x: e.clientX, y: e.clientY };
+      emitOrbit(dx, dy, 0);
+    });
+    window.addEventListener("mouseup", () => {
+      pad.classList.remove("touching");
+      lastPt = null;
+    });
+
+    connect();
+  </script>
+</body>
+</html>

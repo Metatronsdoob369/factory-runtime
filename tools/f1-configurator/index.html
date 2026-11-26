@@ -53,6 +53,10 @@
         <span class="stat-label">FPS</span>
         <span class="stat-val ok" id="stat-fps">60</span>
       </div>
+      <button class="remote-pill" id="btn-remote" title="Pair Mobile Pit-Wall Remote">
+        <span class="remote-dot" id="remote-dot"></span>
+        <span id="remote-label">Pair Phone</span>
+      </button>
     </div>
   </header>
 
@@ -185,6 +189,34 @@
       <button class="export-btn" id="btn-export">Export Updated ASM_SARN_F1_2026.json</button>
     </div>
   </aside>
+
+  <!-- Mobile Remote QR Pairing Modal -->
+  <div class="modal-backdrop hidden" id="remote-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div style="font-size:14px;font-weight:800">SARN+ Mobile Pit-Wall Remote</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">Scan with your iPhone / Android camera to control this 3D studio live</div>
+        </div>
+        <button class="modal-close" id="btn-remote-close">&times;</button>
+      </div>
+      <div class="seg" id="remote-net-seg" style="margin:12px 0 10px">
+        <button class="active" data-net="lan">Wi-Fi LAN</button>
+        <button data-net="tailscale">Tailscale VPN</button>
+      </div>
+      <div class="qr-box">
+        <img id="remote-qr-img" alt="Scan to open Mobile Remote" />
+      </div>
+      <div class="remote-url-row">
+        <input id="remote-url-input" readonly value="Loading…" />
+        <button id="btn-copy-url">Copy</button>
+      </div>
+      <div class="remote-footer">
+        <span id="remote-modal-peers">0 remotes connected</span>
+        <a id="remote-open-link" href="/remote" target="_blank" rel="noopener">Open in tab &nearr;</a>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="/app.js"></script>
 </body>

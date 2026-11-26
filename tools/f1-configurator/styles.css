@@ -346,3 +346,130 @@ input[type="range"] {
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Mobile Remote Button & QR Pairing Modal */
+.remote-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(62, 232, 242, 0.35);
+  background: rgba(14, 24, 38, 0.85);
+  color: #e6f2ff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+.remote-pill:hover {
+  border-color: var(--accent);
+  background: rgba(242, 61, 8, 0.2);
+}
+.remote-pill.linked {
+  border-color: var(--ok);
+  background: rgba(45, 212, 191, 0.16);
+  color: #d6fff9;
+}
+.remote-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+}
+.remote-pill.linked .remote-dot {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 7, 13, 0.72);
+  backdrop-filter: blur(8px);
+}
+.modal-backdrop.hidden { display: none; }
+.modal-card {
+  width: 340px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(13, 19, 30, 0.96);
+  border: 1px solid rgba(130, 175, 230, 0.26);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.modal-close {
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.qr-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  border-radius: 12px;
+  background: #0b111c;
+  border: 1px solid var(--border);
+}
+.qr-box img {
+  width: 210px;
+  height: 210px;
+  display: block;
+}
+.remote-url-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.remote-url-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(5, 8, 14, 0.85);
+  color: #cfe4ff;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.remote-url-row button {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.remote-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.remote-footer a {
+  color: #3ee8f2;
+  text-decoration: none;
+}

@@ -672,11 +672,13 @@ document.getElementById("slider-metal").addEventListener("input", (e) => {
   state.currentLivery.metal = parseFloat(e.target.value);
   document.getElementById("val-metal").textContent = state.currentLivery.metal.toFixed(2);
   applyLiveryToMaterials();
+  sendRemotePatch({ metal: state.currentLivery.metal });
 });
 document.getElementById("slider-rough").addEventListener("input", (e) => {
   state.currentLivery.rough = parseFloat(e.target.value);
   document.getElementById("val-rough").textContent = state.currentLivery.rough.toFixed(2);
   applyLiveryToMaterials();
+  sendRemotePatch({ rough: state.currentLivery.rough });
 });
 
 // Official 4K SARN+ Branded Wrap Skin Switcher
@@ -684,7 +686,9 @@ document.querySelectorAll("#wrap-skin-grid button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("#wrap-skin-grid button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    applyWrapSkin(btn.dataset.skin).catch((err) => console.error("Wrap switch failed:", err));
+    applyWrapSkin(btn.dataset.skin)
+      .then(() => sendRemotePatch({ spec: "concept", wrapSkin: btn.dataset.skin, metal: state.currentLivery.metal, rough: state.currentLivery.rough }))
+      .catch((err) => console.error("Wrap switch failed:", err));
   });
 });
 
@@ -693,6 +697,7 @@ document.querySelectorAll("#spec-seg button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("#spec-seg button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
+    sendRemotePatch({ spec: btn.dataset.spec });
     loadAssembly(btn.dataset.spec).catch((err) => {
       console.error(err);
       document.getElementById("loading-detail").textContent = `ERROR: ${err.message}`;
@@ -707,6 +712,7 @@ document.querySelectorAll("#lod-seg button").forEach((btn) => {
     btn.classList.add("active");
     state.activeLod = Number(btn.dataset.lod);
     applyLodAndVisibility();
+    sendRemotePatch({ lod: state.activeLod });
   });
 });
 
@@ -715,6 +721,7 @@ document.getElementById("slider-explode").addEventListener("input", (e) => {
   state.explode = parseFloat(e.target.value);
   document.getElementById("val-explode").textContent = `${Math.round(state.explode * 100)}%`;
   updateInstanceTransforms();
+  sendRemotePatch({ explode: state.explode });
 });
 
 // Toggles
@@ -722,35 +729,45 @@ document.getElementById("btn-sockets").addEventListener("click", (e) => {
   state.showSockets = !state.showSockets;
   socketGizmoGroup.visible = state.showSockets;
   e.currentTarget.classList.toggle("active", state.showSockets);
+  sendRemotePatch({ showSockets: state.showSockets });
 });
 document.getElementById("btn-spin").addEventListener("click", (e) => {
   state.spinWheels = !state.spinWheels;
   e.currentTarget.classList.toggle("active", state.spinWheels);
+  sendRemotePatch({ spinWheels: state.spinWheels });
 });
 document.getElementById("btn-turntable").addEventListener("click", (e) => {
   state.turntable = !state.turntable;
   e.currentTarget.classList.toggle("active", state.turntable);
+  sendRemotePatch({ turntable: state.turntable });
 });
 document.getElementById("btn-wire").addEventListener("click", (e) => {
   state.wireframe = !state.wireframe;
   for (const m of state.allMaterials) m.wireframe = state.wireframe;
   e.currentTarget.classList.toggle("active", state.wireframe);
+  sendRemotePatch({ wireframe: state.wireframe });
 });
 
 // Camera Presets
+function goToCameraPreset(camKey) {
+  const preset = CAMERA_PRESETS[camKey];
+  if (!preset) return;
+  document.querySelectorAll("#cam-bar .cam-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.cam === camKey);
+  });
+  state.camTween = {
+    startPos: camera.position.clone(),
+    endPos: new THREE.Vector3(...preset.pos),
+    startTarget: controls.target.clone(),
+    endTarget: new THREE.Vector3(...preset.target),
+    t: 0,
+  };
+}
+
 document.querySelectorAll("#cam-bar .cam-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll("#cam-bar .cam-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    const preset = CAMERA_PRESETS[btn.dataset.cam];
-    if (!preset) return;
-    state.camTween = {
-      startPos: camera.position.clone(),
-      endPos: new THREE.Vector3(...preset.pos),
-      startTarget: controls.target.clone(),
-      endTarget: new THREE.Vector3(...preset.target),
-      t: 0,
-    };
+    goToCameraPreset(btn.dataset.cam);
+    sendRemotePatch({ camera: btn.dataset.cam });
   });
 });
 
@@ -832,8 +849,187 @@ function animate(now) {
   }
 }
 
+/* ============================================================================
+ * 7. Mobile Pit-Wall Remote WebSocket Sync & QR Pairing Modal
+ * ========================================================================== */
+let remoteWs = null;
+let remoteReconnectTimer = null;
+let remoteNetInfo = null;
+let remoteNetMode = "lan";
+
+function sendRemotePatch(patch) {
+  if (remoteWs && remoteWs.readyState === WebSocket.OPEN) {
+    remoteWs.send(JSON.stringify({ type: "patch", patch }));
+  }
+}
+
+function updateRemotePeerBadge(peers) {
+  const count = peers?.remotes || 0;
+  const pill = document.getElementById("btn-remote");
+  const label = document.getElementById("remote-label");
+  const modalPeers = document.getElementById("remote-modal-peers");
+  if (pill) pill.classList.toggle("linked", count > 0);
+  if (label) label.textContent = count > 0 ? `${count} Remote Linked` : "Pair Phone";
+  if (modalPeers) modalPeers.textContent = `${count} remote${count === 1 ? "" : "s"} connected`;
+}
+
+function applyRemoteOrbit(dx = 0, dy = 0, dz = 0) {
+  state.camTween = null;
+  const offset = camera.position.clone().sub(controls.target);
+  const sph = new THREE.Spherical().setFromVector3(offset);
+  sph.theta += dx;
+  sph.phi = Math.max(0.14, Math.min(Math.PI * 0.485, sph.phi + dy));
+  sph.radius = Math.max(2.1, Math.min(18.0, sph.radius + dz));
+  offset.setFromSpherical(sph);
+  camera.position.copy(controls.target).add(offset);
+  camera.lookAt(controls.target);
+  controls.update();
+}
+
+async function applyRemotePatch(patch) {
+  if (!patch || typeof patch !== "object") return;
+
+  if ("spec" in patch && patch.spec !== state.activeSpec) {
+    document.querySelectorAll("#spec-seg button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.spec === patch.spec);
+    });
+    if ("wrapSkin" in patch) state.activeWrapSkin = patch.wrapSkin;
+    await loadAssembly(patch.spec);
+  } else if ("wrapSkin" in patch && patch.wrapSkin !== state.activeWrapSkin) {
+    document.querySelectorAll("#wrap-skin-grid button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.skin === patch.wrapSkin);
+    });
+    await applyWrapSkin(patch.wrapSkin);
+  }
+
+  if ("camera" in patch) {
+    goToCameraPreset(patch.camera);
+  }
+
+  if ("lod" in patch) {
+    state.activeLod = Number(patch.lod);
+    document.querySelectorAll("#lod-seg button").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.lod) === state.activeLod);
+    });
+    applyLodAndVisibility();
+  }
+
+  if ("explode" in patch) {
+    state.explode = Number(patch.explode);
+    document.getElementById("slider-explode").value = state.explode;
+    document.getElementById("val-explode").textContent = `${Math.round(state.explode * 100)}%`;
+    updateInstanceTransforms();
+  }
+
+  let matChanged = false;
+  if ("metal" in patch) {
+    state.currentLivery.metal = Number(patch.metal);
+    document.getElementById("slider-metal").value = state.currentLivery.metal;
+    document.getElementById("val-metal").textContent = state.currentLivery.metal.toFixed(2);
+    matChanged = true;
+  }
+  if ("rough" in patch) {
+    state.currentLivery.rough = Number(patch.rough);
+    document.getElementById("slider-rough").value = state.currentLivery.rough;
+    document.getElementById("val-rough").textContent = state.currentLivery.rough.toFixed(2);
+    matChanged = true;
+  }
+  if (matChanged) applyLiveryToMaterials();
+
+  if ("showSockets" in patch) {
+    state.showSockets = !!patch.showSockets;
+    socketGizmoGroup.visible = state.showSockets;
+    document.getElementById("btn-sockets").classList.toggle("active", state.showSockets);
+  }
+  if ("spinWheels" in patch) {
+    state.spinWheels = !!patch.spinWheels;
+    document.getElementById("btn-spin").classList.toggle("active", state.spinWheels);
+  }
+  if ("turntable" in patch) {
+    state.turntable = !!patch.turntable;
+    document.getElementById("btn-turntable").classList.toggle("active", state.turntable);
+  }
+  if ("wireframe" in patch) {
+    state.wireframe = !!patch.wireframe;
+    for (const m of state.allMaterials) m.wireframe = state.wireframe;
+    document.getElementById("btn-wire").classList.toggle("active", state.wireframe);
+  }
+}
+
+function connectRemoteHub() {
+  if (remoteReconnectTimer) { clearTimeout(remoteReconnectTimer); remoteReconnectTimer = null; }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${proto}//${location.host}/ws?role=viewer`);
+  remoteWs = ws;
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.type === "hello") {
+      updateRemotePeerBadge(msg.peers);
+    } else if (msg.type === "peers") {
+      updateRemotePeerBadge(msg);
+    } else if (msg.type === "orbit") {
+      applyRemoteOrbit(msg.dx, msg.dy, msg.dz);
+    } else if (msg.type === "patch") {
+      applyRemotePatch(msg.patch).catch((e) => console.error("Remote patch error:", e));
+    }
+  };
+  ws.onclose = () => {
+    remoteReconnectTimer = setTimeout(connectRemoteHub, 1500);
+  };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+}
+
+function refreshRemoteModalQR() {
+  if (!remoteNetInfo) return;
+  const url =
+    remoteNetMode === "tailscale" && remoteNetInfo.tailscaleUrl
+      ? remoteNetInfo.tailscaleUrl
+      : remoteNetInfo.primaryUrl;
+  document.getElementById("remote-url-input").value = url;
+  document.getElementById("remote-open-link").href = url;
+  document.getElementById("remote-qr-img").src = `/api/qr.svg?text=${encodeURIComponent(url)}`;
+}
+
+async function openRemoteModal() {
+  const modal = document.getElementById("remote-modal");
+  modal.classList.remove("hidden");
+  remoteNetInfo = await fetch("/api/remote-info").then((r) => r.json());
+  updateRemotePeerBadge(remoteNetInfo.peers);
+  const tsBtn = document.querySelector('#remote-net-seg button[data-net="tailscale"]');
+  if (tsBtn) tsBtn.style.display = remoteNetInfo.tailscaleUrl ? "" : "none";
+  refreshRemoteModalQR();
+}
+
+document.getElementById("btn-remote").addEventListener("click", () => {
+  openRemoteModal().catch((e) => console.error("Remote modal error:", e));
+});
+document.getElementById("btn-remote-close").addEventListener("click", () => {
+  document.getElementById("remote-modal").classList.add("hidden");
+});
+document.getElementById("remote-modal").addEventListener("click", (e) => {
+  if (e.target.id === "remote-modal") e.currentTarget.classList.add("hidden");
+});
+document.querySelectorAll("#remote-net-seg button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#remote-net-seg button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    remoteNetMode = btn.dataset.net;
+    refreshRemoteModalQR();
+  });
+});
+document.getElementById("btn-copy-url").addEventListener("click", async () => {
+  const val = document.getElementById("remote-url-input").value;
+  try {
+    await navigator.clipboard.writeText(val);
+    document.getElementById("btn-copy-url").textContent = "Copied!";
+    setTimeout(() => { document.getElementById("btn-copy-url").textContent = "Copy"; }, 1200);
+  } catch {}
+});
+
 buildPresetsUI();
 syncLiveryInputs();
+connectRemoteHub();
 loadAssembly().catch((err) => {
   console.error(err);
   document.getElementById("loading-detail").textContent = `ERROR: ${err.message}`;
