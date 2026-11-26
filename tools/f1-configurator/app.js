@@ -855,7 +855,7 @@ function animate(now) {
 let remoteWs = null;
 let remoteReconnectTimer = null;
 let remoteNetInfo = null;
-let remoteNetMode = "lan";
+let remoteNetMode = "public";
 
 function sendRemotePatch(patch) {
   if (remoteWs && remoteWs.readyState === WebSocket.OPEN) {
@@ -982,10 +982,14 @@ function connectRemoteHub() {
 
 function refreshRemoteModalQR() {
   if (!remoteNetInfo) return;
-  const url =
-    remoteNetMode === "tailscale" && remoteNetInfo.tailscaleUrl
-      ? remoteNetInfo.tailscaleUrl
-      : remoteNetInfo.primaryUrl;
+  let url = remoteNetInfo.primaryUrl;
+  if (remoteNetMode === "public" && remoteNetInfo.publicUrl) {
+    url = remoteNetInfo.publicUrl;
+  } else if (remoteNetMode === "tailscale" && remoteNetInfo.tailscaleUrl) {
+    url = remoteNetInfo.tailscaleUrl;
+  } else if (remoteNetMode === "lan" && remoteNetInfo.lanUrl) {
+    url = remoteNetInfo.lanUrl;
+  }
   document.getElementById("remote-url-input").value = url;
   document.getElementById("remote-open-link").href = url;
   document.getElementById("remote-qr-img").src = `/api/qr.svg?text=${encodeURIComponent(url)}`;
@@ -996,8 +1000,14 @@ async function openRemoteModal() {
   modal.classList.remove("hidden");
   remoteNetInfo = await fetch("/api/remote-info").then((r) => r.json());
   updateRemotePeerBadge(remoteNetInfo.peers);
+  const pubBtn = document.querySelector('#remote-net-seg button[data-net="public"]');
+  if (pubBtn) pubBtn.style.display = remoteNetInfo.publicUrl ? "" : "none";
+  if (!remoteNetInfo.publicUrl && remoteNetMode === "public") remoteNetMode = "lan";
   const tsBtn = document.querySelector('#remote-net-seg button[data-net="tailscale"]');
   if (tsBtn) tsBtn.style.display = remoteNetInfo.tailscaleUrl ? "" : "none";
+  document.querySelectorAll("#remote-net-seg button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.net === remoteNetMode);
+  });
   refreshRemoteModalQR();
 }
 

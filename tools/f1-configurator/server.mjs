@@ -38,6 +38,14 @@ function safeJoin(base, rel) {
   return full;
 }
 
+function readTunnelUrl() {
+  try {
+    const raw = fs.readFileSync("/tmp/sarn_tunnel_url.txt", "utf8").trim();
+    if (raw.startsWith("https://")) return `${raw.replace(/\/$/, "")}/remote`;
+  } catch {}
+  return null;
+}
+
 function detectNetworkUrls(port) {
   const ifaces = os.networkInterfaces();
   const lan = [];
@@ -58,12 +66,17 @@ function detectNetworkUrls(port) {
     }
   }
   tailscale.sort((a, b) => (a.iface === "tailscale0" ? -1 : b.iface === "tailscale0" ? 1 : 0));
+  const publicUrl = readTunnelUrl();
+  const lanUrl = lan[0]?.url || `http://127.0.0.1:${port}/remote`;
+  const tailscaleUrl = tailscale[0]?.url || null;
   return {
     port,
     lan,
     tailscale,
-    primaryUrl: lan[0]?.url || tailscale[0]?.url || `http://127.0.0.1:${port}/remote`,
-    tailscaleUrl: tailscale[0]?.url || null,
+    publicUrl,
+    lanUrl,
+    primaryUrl: publicUrl || lanUrl,
+    tailscaleUrl,
   };
 }
 

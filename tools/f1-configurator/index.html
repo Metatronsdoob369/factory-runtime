@@ -200,9 +200,10 @@
         </div>
         <button class="modal-close" id="btn-remote-close">&times;</button>
       </div>
-      <div class="seg" id="remote-net-seg" style="margin:12px 0 10px">
-        <button class="active" data-net="lan">Wi-Fi LAN</button>
-        <button data-net="tailscale">Tailscale VPN</button>
+      <div class="seg" id="remote-net-seg" style="margin:12px 0 10px;grid-template-columns:1fr 1fr 1fr">
+        <button class="active" data-net="public">HTTPS Tunnel</button>
+        <button data-net="lan">Wi-Fi LAN</button>
+        <button data-net="tailscale">Tailscale</button>
       </div>
       <div class="qr-box">
         <img id="remote-qr-img" alt="Scan to open Mobile Remote" />
