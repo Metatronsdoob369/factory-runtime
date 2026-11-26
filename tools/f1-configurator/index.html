@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SARN+ 2026 F1 Live Configurator — Factory_Mesh_Pipeline</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading">
+    <div class="spinner"></div>
+    <div style="font-size:13px;font-weight:600">Loading Gated Assembly ASM_SARN_F1_2026…</div>
+    <div id="loading-detail" style="font-family:monospace;font-size:11px;color:#8b95a7">Reading /library/index.json</div>
+  </div>
+
+  <div id="viewport"></div>
+
+  <!-- Top Telemetry Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">SARN+ 2026</span>
+      <div>
+        <div class="brand-title" id="asm-title">ASM_SARN_F1_2026 · Launch Spec</div>
+        <div class="brand-sub" id="asm-sub">Factory_Mesh_Pipeline v1.0 · Socket-Driven CAD Assembly</div>
+      </div>
+    </div>
+    <div class="telemetry">
+      <div class="stat">
+        <span class="stat-label">Active LOD</span>
+        <span class="stat-val ok" id="stat-lod">LOD1 (Browser)</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Rendered Tris</span>
+        <span class="stat-val" id="stat-tris">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Envelope</span>
+        <span class="stat-val" id="stat-env">5.05 × 1.88 × 1.05 m</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Mass</span>
+        <span class="stat-val" id="stat-mass">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">FPS</span>
+        <span class="stat-val ok" id="stat-fps">60</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Camera Presets -->
+  <nav class="cam-bar" id="cam-bar">
+    <button class="cam-btn active" data-cam="hero">Hero 3/4</button>
+    <button class="cam-btn" data-cam="front">Front Aero</button>
+    <button class="cam-btn" data-cam="rear">Rear Diffuser</button>
+    <button class="cam-btn" data-cam="side">Side Profile</button>
+    <button class="cam-btn" data-cam="top">Top Plan</button>
+    <button class="cam-btn" data-cam="cockpit">Cockpit / Halo</button>
+  </nav>
+
+  <!-- Right Control Drawer -->
+  <aside class="sidebar">
+    <div class="sidebar-scroll">
+
+      <!-- Livery Studio -->
+      <section class="section">
+        <div class="section-title">
+          <span>Livery Studio</span>
+          <span style="color:var(--ok);font-family:var(--mono)">UV_Livery Ready</span>
+        </div>
+        <div class="preset-grid" id="preset-grid"></div>
+
+        <div class="control-row">
+          <label for="color-primary">M_Livery_Primary</label>
+          <input type="color" id="color-primary" value="#0a1a3d" />
+        </div>
+        <div class="control-row">
+          <label for="color-accent">M_Livery_Accent</label>
+          <input type="color" id="color-accent" value="#f23d08" />
+        </div>
+        <div class="control-row">
+          <label for="slider-metal">Paint Metallic</label>
+          <input type="range" id="slider-metal" min="0" max="1" step="0.02" value="0.35" />
+          <span class="val" id="val-metal">0.35</span>
+        </div>
+        <div class="control-row">
+          <label for="slider-rough">Clearcoat Rough</label>
+          <input type="range" id="slider-rough" min="0.05" max="0.85" step="0.02" value="0.20" />
+          <span class="val" id="val-rough">0.20</span>
+        </div>
+      </section>
+
+      <!-- Engineering & Sockets -->
+      <section class="section">
+        <div class="section-title">
+          <span>Mesh Pipeline & Sockets</span>
+          <span style="font-family:var(--mono)">7 Sockets</span>
+        </div>
+
+        <div class="seg" id="lod-seg">
+          <button data-lod="1" class="active">LOD1 · Browser</button>
+          <button data-lod="0">LOD0 · CAD Hero</button>
+        </div>
+
+        <div class="control-row" style="margin-top:11px">
+          <label for="slider-explode">Explode Sockets</label>
+          <input type="range" id="slider-explode" min="0" max="1" step="0.01" value="0" />
+          <span class="val" id="val-explode">0%</span>
+        </div>
+
+        <div class="toggle-grid">
+          <button class="toggle-pill" id="btn-sockets">Socket Gizmos</button>
+          <button class="toggle-pill" id="btn-spin">Spin Wheels</button>
+          <button class="toggle-pill" id="btn-turntable">Turntable</button>
+          <button class="toggle-pill" id="btn-wire">Wireframe</button>
+        </div>
+      </section>
+
+      <!-- Parts & Contract Inspector -->
+      <section class="section">
+        <div class="section-title">
+          <span>Assembly Parts (8)</span>
+          <span style="font-family:var(--mono)">Click to inspect</span>
+        </div>
+        <div class="parts-list" id="parts-list"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-title"><span>Contract Inspector</span></div>
+        <div class="inspector" id="inspector">
+          Click any part above to inspect its gated <b>.part.json</b> contract, bounds, mass, and sockets.
+        </div>
+      </section>
+
+      <button class="export-btn" id="btn-export">Export Updated ASM_SARN_F1_2026.json</button>
+    </div>
+  </aside>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

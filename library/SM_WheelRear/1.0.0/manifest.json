@@ -1,0 +1,11 @@
+{
+  "part_id": "SM_WheelRear",
+  "version": "1.0.0",
+  "published_utc": "20261126T103308Z",
+  "sha256": {
+    "SM_WheelRear.glb": "92267234c745b54dc8c1053d313a99f93d11120abc3e4c9d559f43672dceac6f"
+  },
+  "contract_sha256": "361020d9c0ee51f3f95c1a17119bcc53bee18f2daec6c38514c426dac788938b",
+  "validator": "passed",
+  "export_provenance": {}
+}

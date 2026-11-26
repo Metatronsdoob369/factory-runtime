@@ -1,0 +1,98 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_Wheel",
+  "version": "1.0.1",
+  "category": "wheel",
+  "description": "2026 FIA 18-inch front 305mm forged magnesium wheel, center-lock nut, drilled carbon-ceramic rotor, 6-piston caliper, and slick tire.",
+  "source": {
+    "kind": "cad",
+    "file": "/tmp/f1_2026_cad/SM_Wheel/PART-WHEEL-01_Front_305mm.step",
+    "spec_ref": "SARN-2026-WHF-001",
+    "placeholder": false
+  },
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "Origin = wheel hub center on rotational axle; +Y outboard"
+  },
+  "bounds": {
+    "min": [
+      -0.362,
+      -0.1819,
+      -0.3619
+    ],
+    "max": [
+      0.362,
+      0.1361,
+      0.3619
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 17.2,
+  "materials": [
+    {
+      "slot": "M_Rim_SatinBlack",
+      "paintable": false
+    },
+    {
+      "slot": "M_Hub_AnodizedOrange",
+      "paintable": false
+    },
+    {
+      "slot": "M_Rotor_CarbonCeramic",
+      "paintable": false
+    },
+    {
+      "slot": "M_Caliper_RawAlloy",
+      "paintable": false
+    },
+    {
+      "slot": "M_Tire_Rubber",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 1,
+    "names": [
+      "UV_Main"
+    ]
+  },
+  "sockets": [
+    {
+      "name": "mount",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 103486,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 19553,
+        "screen_size": 0.35
+      }
+    ]
+  },
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "mount"
+  }
+}

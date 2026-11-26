@@ -1,0 +1,63 @@
+{
+  "part": "SM_FrontWing",
+  "checked_utc": "20261126T103246Z",
+  "contract": "/tmp/f1_2026_staging_flat/SM_FrontWing.part.json",
+  "assets": [
+    "/tmp/f1_2026_staging_flat/SM_FrontWing.glb"
+  ],
+  "validator_report": {
+    "mesh_checks": true,
+    "passed": 1,
+    "failed": 0,
+    "reports": [
+      {
+        "kind": "part",
+        "name": "SM_FrontWing",
+        "file": "\\\\wsl.localhost\\Ubuntu-24.04\\tmp\\f1_2026_staging_flat\\SM_FrontWing.glb",
+        "status": "pass",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "LIVERY_UV_SPARSE",
+            "message": "livery UVs use only 7% of the map; decals will look soft"
+          },
+          {
+            "code": "DEGENERATE_FACES",
+            "message": "94 zero-area faces"
+          }
+        ],
+        "stats": {
+          "bounds_min": [
+            -0.235,
+            -0.932,
+            -0.14855
+          ],
+          "bounds_max": [
+            0.33485,
+            0.932,
+            0.103
+          ],
+          "bounds_max_deviation_m": 4.9e-05,
+          "material_slots": [
+            "M_Carbon_Exposed",
+            "M_Livery_Accent",
+            "M_Livery_Primary"
+          ],
+          "uv_channels": [
+            "UVMap",
+            "UVMap.001"
+          ],
+          "livery_uv_overlap": 0.0,
+          "livery_uv_coverage": 0.0726,
+          "triangles": {
+            "LOD0": 141089,
+            "LOD1": 49378
+          },
+          "open_edges": 423267
+        }
+      }
+    ]
+  },
+  "validator": "passed",
+  "result": "published"
+}

@@ -1,0 +1,60 @@
+{
+  "part": "SM_Chassis",
+  "checked_utc": "20261126T103549Z",
+  "contract": "/tmp/f1_2026_staging_ch_flat/SM_Chassis.part.json",
+  "assets": [
+    "/tmp/f1_2026_staging_ch_flat/SM_Chassis.glb"
+  ],
+  "validator_report": {
+    "mesh_checks": true,
+    "passed": 1,
+    "failed": 0,
+    "reports": [
+      {
+        "kind": "part",
+        "name": "SM_Chassis",
+        "file": "\\\\wsl.localhost\\Ubuntu-24.04\\tmp\\f1_2026_staging_ch_flat\\SM_Chassis.glb",
+        "status": "pass",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "LIVERY_UV_SPARSE",
+            "message": "livery UVs use only 12% of the map; decals will look soft"
+          }
+        ],
+        "stats": {
+          "bounds_min": [
+            -2.16,
+            -0.72,
+            0.045
+          ],
+          "bounds_max": [
+            2.46,
+            0.72,
+            0.98108
+          ],
+          "bounds_max_deviation_m": 2e-05,
+          "material_slots": [
+            "M_Livery_Primary",
+            "M_Livery_Accent",
+            "M_Carbon_Exposed",
+            "M_Intake_Dark"
+          ],
+          "uv_channels": [
+            "UVMap",
+            "UVMap.001"
+          ],
+          "livery_uv_overlap": 0.0,
+          "livery_uv_coverage": 0.1249,
+          "triangles": {
+            "LOD0": 21900,
+            "LOD1": 6570
+          },
+          "open_edges": 65700
+        }
+      }
+    ]
+  },
+  "validator": "passed",
+  "result": "published"
+}

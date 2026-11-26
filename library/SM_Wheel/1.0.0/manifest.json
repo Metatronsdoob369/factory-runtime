@@ -1,0 +1,16 @@
+{
+  "part_id": "SM_Wheel",
+  "version": "1.0.0",
+  "published_utc": "20261126T024234Z",
+  "sha256": {
+    "SM_Wheel.glb": "a9eb553018d71101ebea6d17e4a49cadfe1b565eaac9f6bc94685a857a9edc7f"
+  },
+  "contract_sha256": "1f4f2bed17ad5579ffa5d79be1a2e0d4ad248e7ea033248fd1efc0059a0d626c",
+  "validator": "passed",
+  "export_provenance": {
+    "blend": "C:\\Projects\\PopulationSim\\aerie\\SARN-TIRES-PARTS.blend",
+    "blender": "5.2.2 LTS",
+    "generated_utc": "2026-11-26T02:42:22+00:00",
+    "tool": "blender_part_tools 1.1.0"
+  }
+}

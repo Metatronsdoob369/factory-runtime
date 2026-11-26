@@ -1,0 +1,98 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_WheelRear",
+  "version": "1.0.0",
+  "category": "wheel",
+  "description": "2026 FIA 18-inch rear 375mm forged magnesium wheel, center-lock nut, drilled carbon-ceramic rotor, 6-piston caliper, and wide rear slick tire.",
+  "source": {
+    "kind": "cad",
+    "file": "/tmp/f1_2026_cad/SM_WheelRear/PART-WHEEL-01_Rear_375mm.step",
+    "spec_ref": "SARN-2026-WHR-001",
+    "placeholder": false
+  },
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "Origin = wheel hub center on rotational axle; +Y outboard"
+  },
+  "bounds": {
+    "min": [
+      -0.362,
+      -0.2225,
+      -0.3619
+    ],
+    "max": [
+      0.362,
+      0.1655,
+      0.3619
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 19.4,
+  "materials": [
+    {
+      "slot": "M_Rim_SatinBlack",
+      "paintable": false
+    },
+    {
+      "slot": "M_Hub_AnodizedOrange",
+      "paintable": false
+    },
+    {
+      "slot": "M_Rotor_CarbonCeramic",
+      "paintable": false
+    },
+    {
+      "slot": "M_Caliper_RawAlloy",
+      "paintable": false
+    },
+    {
+      "slot": "M_Tire_Rubber",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 1,
+    "names": [
+      "UV_Main"
+    ]
+  },
+  "sockets": [
+    {
+      "name": "mount",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 103618,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 19580,
+        "screen_size": 0.35
+      }
+    ]
+  },
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "mount"
+  }
+}

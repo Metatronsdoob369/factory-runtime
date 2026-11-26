@@ -1,0 +1,173 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_Chassis",
+  "version": "1.0.0",
+  "category": "chassis",
+  "description": "2026 FIA F1 modular chassis core: monocoque survival cell, drooping nosecone, roll-hoop airbox, engine cover, shark fin, undercut sidepods, Venturi floor/diffuser, and double-wishbone suspension.",
+  "source": {
+    "kind": "cad",
+    "file": "/tmp/f1_2026_cad/SM_Chassis/SM_Chassis.step",
+    "spec_ref": "SARN-2026-CH-001",
+    "placeholder": false
+  },
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "pivot": {
+    "type": "vehicle_origin",
+    "note": "Mid-wheelbase on ground plane Z=0; +X forward, +Y left, +Z up"
+  },
+  "bounds": {
+    "min": [
+      -2.16,
+      -0.72,
+      0.045
+    ],
+    "max": [
+      2.46,
+      0.72,
+      0.9811
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 420.0,
+  "materials": [
+    {
+      "slot": "M_Livery_Primary",
+      "paintable": true,
+      "mask_channel": "R"
+    },
+    {
+      "slot": "M_Livery_Accent",
+      "paintable": true,
+      "mask_channel": "G"
+    },
+    {
+      "slot": "M_Carbon_Exposed",
+      "paintable": false
+    },
+    {
+      "slot": "M_Intake_Dark",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 2,
+    "names": [
+      "UV_Main",
+      "UV_Livery"
+    ],
+    "livery_channel": 1,
+    "livery_max_overlap": 0.02
+  },
+  "sockets": [
+    {
+      "name": "wheel_fl",
+      "location": [
+        1.7,
+        0.775,
+        0.362
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "wheel_fr",
+      "location": [
+        1.7,
+        -0.775,
+        0.362
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        180.0
+      ]
+    },
+    {
+      "name": "wheel_rl",
+      "location": [
+        -1.7,
+        0.775,
+        0.362
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "wheel_rr",
+      "location": [
+        -1.7,
+        -0.775,
+        0.362
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        180.0
+      ]
+    },
+    {
+      "name": "front_wing",
+      "location": [
+        2.32,
+        0.0,
+        0.21
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "rear_wing",
+      "location": [
+        -2.12,
+        0.0,
+        0.52
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "halo",
+      "location": [
+        0.48,
+        0.0,
+        0.6
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 23045,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 7278,
+        "screen_size": 0.35
+      }
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "part": "SM_WheelRear",
+  "checked_utc": "20261126T103306Z",
+  "contract": "/tmp/f1_2026_staging_flat/SM_WheelRear.part.json",
+  "assets": [
+    "/tmp/f1_2026_staging_flat/SM_WheelRear.glb"
+  ],
+  "validator_report": {
+    "mesh_checks": true,
+    "passed": 1,
+    "failed": 0,
+    "reports": [
+      {
+        "kind": "part",
+        "name": "SM_WheelRear",
+        "file": "\\\\wsl.localhost\\Ubuntu-24.04\\tmp\\f1_2026_staging_flat\\SM_WheelRear.glb",
+        "status": "pass",
+        "errors": [],
+        "warnings": [],
+        "stats": {
+          "bounds_min": [
+            -0.362,
+            -0.2225,
+            -0.36189
+          ],
+          "bounds_max": [
+            0.362,
+            0.1655,
+            0.36189
+          ],
+          "bounds_max_deviation_m": 1.3e-05,
+          "material_slots": [
+            "M_Rim_SatinBlack",
+            "M_Hub_AnodizedOrange",
+            "M_Rotor_CarbonCeramic",
+            "M_Caliper_RawAlloy",
+            "M_Tire_Rubber"
+          ],
+          "uv_channels": [
+            "UVMap"
+          ],
+          "triangles": {
+            "LOD0": 98636,
+            "LOD1": 17754
+          },
+          "open_edges": 92050
+        }
+      }
+    ]
+  },
+  "validator": "passed",
+  "result": "published"
+}

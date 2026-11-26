@@ -1,0 +1,93 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_Wheel",
+  "version": "1.0.0",
+  "category": "wheel",
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "source": {
+    "kind": "cad",
+    "file": "C:/Projects/PopulationSim/aerie/SARN-TIRES-PARTS.blend",
+    "spec_ref": "SARN-WH-001",
+    "placeholder": false
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "origin = wheel hub center on axle"
+  },
+  "bounds": {
+    "min": [
+      -0.3758,
+      -0.2923,
+      -0.3619
+    ],
+    "max": [
+      0.3758,
+      0.2923,
+      0.3619
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 18.5,
+  "materials": [
+    {
+      "slot": "M_Rim_ForgedMag",
+      "paintable": false
+    },
+    {
+      "slot": "M_Hub_AnodizedOrange",
+      "paintable": false
+    },
+    {
+      "slot": "M_Rotor_CarbonCeramic",
+      "paintable": false
+    },
+    {
+      "slot": "M_Caliper_RacingRed",
+      "paintable": false
+    },
+    {
+      "slot": "M_Tire_Rubber",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 1,
+    "names": [
+      "UV_Main"
+    ]
+  },
+  "sockets": [
+    {
+      "name": "mount",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 103745,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 19642,
+        "screen_size": 0.35
+      }
+    ]
+  },
+  "description": "SARN 18-inch F1 CAD wheel assembly: slick tire, forged magnesium rim, center-lock nut, drilled carbon-ceramic rotor, and racing caliper.",
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "mount"
+  }
+}

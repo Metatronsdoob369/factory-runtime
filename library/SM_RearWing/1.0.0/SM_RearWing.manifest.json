@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_RearWing",
+  "version": "1.0.0",
+  "files": {
+    "SM_RearWing.glb": {
+      "sha256": "8356c014ba590ca0da8ffa2681bd2ffd7c1f8159bbac92d6c6818b9d56d6e5cb",
+      "bytes": 9834312
+    },
+    "SM_RearWing.part.json": {
+      "sha256": "10e3074f418d48c9b446c6e73a8dcb9fbc92cfc703516160f690af59df2a92f4",
+      "bytes": 1870
+    }
+  }
+}

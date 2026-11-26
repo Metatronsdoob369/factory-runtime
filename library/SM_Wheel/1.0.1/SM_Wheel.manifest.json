@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_Wheel",
+  "version": "1.0.1",
+  "files": {
+    "SM_Wheel.glb": {
+      "sha256": "c94d8cff8ce72abb2234de1e59a76f49f5dc9f2be6a652d908dacbd88fa17dce",
+      "bytes": 4771120
+    },
+    "SM_Wheel.part.json": {
+      "sha256": "6ae481ab1802c896f441d88ff749271f5461d5af0c8b7f5ae1586ca4ea5b5707",
+      "bytes": 1890
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_FrontWing",
+  "version": "1.0.0",
+  "files": {
+    "SM_FrontWing.glb": {
+      "sha256": "2f3145add9ff42a1d99ef00ec48214517475a760b35840be20e82cf7c4f78f2e",
+      "bytes": 25093536
+    },
+    "SM_FrontWing.part.json": {
+      "sha256": "f1345074477b35c67fc3e8cdde425f752a70d38b256a96edb416c1eea6b7f80a",
+      "bytes": 1863
+    }
+  }
+}

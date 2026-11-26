@@ -1,0 +1,89 @@
+{
+  "parts": {
+    "SM_Wheel": {
+      "versions": [
+        "1.0.0",
+        "1.0.1"
+      ],
+      "latest": "1.0.1",
+      "category": "wheel",
+      "paintable_slots": [],
+      "sockets": [
+        "mount"
+      ]
+    },
+    "SM_Chassis": {
+      "versions": [
+        "1.0.0"
+      ],
+      "latest": "1.0.0",
+      "category": "chassis",
+      "paintable_slots": [
+        "M_Livery_Primary",
+        "M_Livery_Accent"
+      ],
+      "sockets": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr",
+        "front_wing",
+        "rear_wing",
+        "halo"
+      ]
+    },
+    "SM_FrontWing": {
+      "versions": [
+        "1.0.0"
+      ],
+      "latest": "1.0.0",
+      "category": "aero",
+      "paintable_slots": [
+        "M_Livery_Accent",
+        "M_Livery_Primary"
+      ],
+      "sockets": [
+        "mount"
+      ]
+    },
+    "SM_Halo": {
+      "versions": [
+        "1.0.0"
+      ],
+      "latest": "1.0.0",
+      "category": "cockpit",
+      "paintable_slots": [
+        "M_Livery_Primary"
+      ],
+      "sockets": [
+        "mount"
+      ]
+    },
+    "SM_RearWing": {
+      "versions": [
+        "1.0.0"
+      ],
+      "latest": "1.0.0",
+      "category": "aero",
+      "paintable_slots": [
+        "M_Livery_Accent",
+        "M_Livery_Primary"
+      ],
+      "sockets": [
+        "mount"
+      ]
+    },
+    "SM_WheelRear": {
+      "versions": [
+        "1.0.0"
+      ],
+      "latest": "1.0.0",
+      "category": "wheel",
+      "paintable_slots": [],
+      "sockets": [
+        "mount"
+      ]
+    }
+  },
+  "updated_utc": "20261126T103552Z"
+}

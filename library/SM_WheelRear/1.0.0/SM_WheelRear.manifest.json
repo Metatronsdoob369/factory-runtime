@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_WheelRear",
+  "version": "1.0.0",
+  "files": {
+    "SM_WheelRear.glb": {
+      "sha256": "92267234c745b54dc8c1053d313a99f93d11120abc3e4c9d559f43672dceac6f",
+      "bytes": 4776132
+    },
+    "SM_WheelRear.part.json": {
+      "sha256": "3439314d97255139bc07e942f367576c94d5935a7ea687c2fd582b697c8e8fc5",
+      "bytes": 1906
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "part": "SM_Wheel",
+  "checked_utc": "20261126T103303Z",
+  "contract": "/tmp/f1_2026_staging_flat/SM_Wheel.part.json",
+  "assets": [
+    "/tmp/f1_2026_staging_flat/SM_Wheel.glb"
+  ],
+  "validator_report": {
+    "mesh_checks": true,
+    "passed": 1,
+    "failed": 0,
+    "reports": [
+      {
+        "kind": "part",
+        "name": "SM_Wheel",
+        "file": "\\\\wsl.localhost\\Ubuntu-24.04\\tmp\\f1_2026_staging_flat\\SM_Wheel.glb",
+        "status": "pass",
+        "errors": [],
+        "warnings": [],
+        "stats": {
+          "bounds_min": [
+            -0.362,
+            -0.1819,
+            -0.36189
+          ],
+          "bounds_max": [
+            0.362,
+            0.1361,
+            0.36189
+          ],
+          "bounds_max_deviation_m": 1.3e-05,
+          "material_slots": [
+            "M_Rim_SatinBlack",
+            "M_Hub_AnodizedOrange",
+            "M_Rotor_CarbonCeramic",
+            "M_Caliper_RawAlloy",
+            "M_Tire_Rubber"
+          ],
+          "uv_channels": [
+            "UVMap"
+          ],
+          "triangles": {
+            "LOD0": 98510,
+            "LOD1": 17730
+          },
+          "open_edges": 91996
+        }
+      }
+    ]
+  },
+  "validator": "passed",
+  "result": "published"
+}

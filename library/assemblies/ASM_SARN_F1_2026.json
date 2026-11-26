@@ -1,0 +1,84 @@
+{
+  "contract_version": "1.0",
+  "assembly_id": "ASM_SARN_F1_2026",
+  "variant": "launch_spec",
+  "description": "Complete 2026 FIA F1 modular parametric CAD vehicle assembled strictly from gated library/ parts via SOCKET_* transforms.",
+  "parts": [
+    {
+      "instance": "chassis",
+      "part_id": "SM_Chassis",
+      "version": "1.0.0"
+    },
+    {
+      "instance": "front_wing",
+      "part_id": "SM_FrontWing",
+      "version": "1.0.0",
+      "parent": { "instance": "chassis", "socket": "front_wing" },
+      "child_socket": "mount"
+    },
+    {
+      "instance": "rear_wing",
+      "part_id": "SM_RearWing",
+      "version": "1.0.0",
+      "parent": { "instance": "chassis", "socket": "rear_wing" },
+      "child_socket": "mount"
+    },
+    {
+      "instance": "halo",
+      "part_id": "SM_Halo",
+      "version": "1.0.0",
+      "parent": { "instance": "chassis", "socket": "halo" },
+      "child_socket": "mount"
+    },
+    {
+      "instance": "wheel_fl",
+      "part_id": "SM_Wheel",
+      "version": "1.0.1",
+      "parent": { "instance": "chassis", "socket": "wheel_fl" },
+      "child_socket": "mount"
+    },
+    {
+      "instance": "wheel_fr",
+      "part_id": "SM_Wheel",
+      "version": "1.0.1",
+      "parent": { "instance": "chassis", "socket": "wheel_fr" },
+      "child_socket": "mount"
+    },
+    {
+      "instance": "wheel_rl",
+      "part_id": "SM_WheelRear",
+      "version": "1.0.0",
+      "parent": { "instance": "chassis", "socket": "wheel_rl" },
+      "child_socket": "mount"
+    },
+    {
+      "instance": "wheel_rr",
+      "part_id": "SM_WheelRear",
+      "version": "1.0.0",
+      "parent": { "instance": "chassis", "socket": "wheel_rr" },
+      "child_socket": "mount"
+    }
+  ],
+  "livery": {
+    "name": "SARN Works Launch 2026",
+    "slots": {
+      "M_Livery_Primary": {
+        "instance": "MI_SARN_MidnightBlue",
+        "base_color": "#0A1A3D",
+        "metallic": 0.35,
+        "roughness": 0.20
+      },
+      "M_Livery_Accent": {
+        "instance": "MI_SARN_PapayaOrange",
+        "base_color": "#F23D08",
+        "metallic": 0.15,
+        "roughness": 0.24
+      }
+    }
+  },
+  "envelope": {
+    "min": [-2.60, -1.00, -0.02],
+    "max": [ 2.75,  1.00,  1.10],
+    "tolerance_m": 0.02
+  }
+}

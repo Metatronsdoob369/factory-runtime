@@ -1,0 +1,15 @@
+{
+  "name": "f1-configurator",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}
