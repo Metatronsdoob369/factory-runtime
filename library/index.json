@@ -14,9 +14,10 @@
     },
     "SM_Chassis": {
       "versions": [
-        "1.0.0"
+        "1.0.0",
+        "1.1.0"
       ],
-      "latest": "1.0.0",
+      "latest": "1.1.0",
       "category": "chassis",
       "paintable_slots": [
         "M_Livery_Primary",
@@ -34,9 +35,10 @@
     },
     "SM_FrontWing": {
       "versions": [
-        "1.0.0"
+        "1.0.0",
+        "1.1.0"
       ],
-      "latest": "1.0.0",
+      "latest": "1.1.0",
       "category": "aero",
       "paintable_slots": [
         "M_Livery_Accent",
@@ -48,9 +50,10 @@
     },
     "SM_Halo": {
       "versions": [
-        "1.0.0"
+        "1.0.0",
+        "1.1.0"
       ],
-      "latest": "1.0.0",
+      "latest": "1.1.0",
       "category": "cockpit",
       "paintable_slots": [
         "M_Livery_Primary"
@@ -61,9 +64,10 @@
     },
     "SM_RearWing": {
       "versions": [
-        "1.0.0"
+        "1.0.0",
+        "1.1.0"
       ],
-      "latest": "1.0.0",
+      "latest": "1.1.0",
       "category": "aero",
       "paintable_slots": [
         "M_Livery_Accent",
@@ -85,5 +89,5 @@
       ]
     }
   },
-  "updated_utc": "20261126T103552Z"
+  "updated_utc": "20261126T120344Z"
 }

@@ -1,0 +1,11 @@
+{
+  "part_id": "SM_RearWing",
+  "version": "1.1.0",
+  "published_utc": "20261126T120344Z",
+  "sha256": {
+    "SM_RearWing.glb": "f7c4be90f3f01b9120e320083176fbd2d861d5698300e830bd1a4eb077eba5f9"
+  },
+  "contract_sha256": "019047eb4734bbf2fe4ee56024c3fce6d6bda6cd6e848913d2e9135b53469ca3",
+  "validator": "passed",
+  "export_provenance": {}
+}

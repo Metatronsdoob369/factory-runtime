@@ -7,26 +7,26 @@
     {
       "instance": "chassis",
       "part_id": "SM_Chassis",
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "instance": "front_wing",
       "part_id": "SM_FrontWing",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "parent": { "instance": "chassis", "socket": "front_wing" },
       "child_socket": "mount"
     },
     {
       "instance": "rear_wing",
       "part_id": "SM_RearWing",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "parent": { "instance": "chassis", "socket": "rear_wing" },
       "child_socket": "mount"
     },
     {
       "instance": "halo",
       "part_id": "SM_Halo",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "parent": { "instance": "chassis", "socket": "halo" },
       "child_socket": "mount"
     },

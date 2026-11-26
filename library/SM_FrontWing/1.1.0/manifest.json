@@ -1,0 +1,11 @@
+{
+  "part_id": "SM_FrontWing",
+  "version": "1.1.0",
+  "published_utc": "20261126T120334Z",
+  "sha256": {
+    "SM_FrontWing.glb": "8b9f2b88458c33def0e03fdc98cca40a688749972ddc5e4857064ae1d4278ba0"
+  },
+  "contract_sha256": "2bf8849d51e2f34ab041f2198e2401443279606a2e3043f4c044b75a41b81b6a",
+  "validator": "passed",
+  "export_provenance": {}
+}

@@ -1,0 +1,11 @@
+{
+  "part_id": "SM_Chassis",
+  "version": "1.1.0",
+  "published_utc": "20261126T120319Z",
+  "sha256": {
+    "SM_Chassis.glb": "e559b4e14b90b7a180ef51e201fd7cf9dea33fb13bcaf8f62160cfcb0216af12"
+  },
+  "contract_sha256": "cae52775dee5d91b9c22462d45fa725d761af31857362ca072025ff399bea383",
+  "validator": "passed",
+  "export_provenance": {}
+}

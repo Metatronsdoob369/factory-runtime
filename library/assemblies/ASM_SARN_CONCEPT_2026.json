@@ -1,0 +1,18 @@
+{
+  "contract_version": "1.0",
+  "assembly_id": "ASM_SARN_CONCEPT_2026",
+  "variant": "sarn_wrap",
+  "description": "Class-A Sculpted Concept F1 Chassis wrapped in bespoke 4K SARN+ Works 2026 racing livery.",
+  "parts": [
+    {
+      "instance": "concept_car",
+      "part_id": "SM_ConceptSARN",
+      "version": "1.0.0"
+    }
+  ],
+  "envelope": {
+    "min": [-2.70, -1.20, -0.02],
+    "max": [ 3.20,  1.20,  1.30],
+    "tolerance_m": 0.05
+  }
+}

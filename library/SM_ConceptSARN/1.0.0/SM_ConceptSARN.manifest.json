@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_ConceptSARN",
+  "version": "1.0.0",
+  "files": {
+    "SM_ConceptSARN.glb": {
+      "sha256": "634ba012f6612b9d2fc3b09cd8a90a2dc249589ffd01c28b6e3eb4043e850822",
+      "bytes": 15761048
+    },
+    "SM_ConceptSARN.part.json": {
+      "sha256": "c27b87eb9682b294ec0c39f147897039dbc0df0af2c952d8d001643b53012ee7",
+      "bytes": 1847
+    }
+  }
+}

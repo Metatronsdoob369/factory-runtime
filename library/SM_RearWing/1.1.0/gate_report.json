@@ -1,0 +1,63 @@
+{
+  "part": "SM_RearWing",
+  "checked_utc": "20261126T120339Z",
+  "contract": "/tmp/f1_2026_staging_v110_flat/SM_RearWing.part.json",
+  "assets": [
+    "/tmp/f1_2026_staging_v110_flat/SM_RearWing.glb"
+  ],
+  "validator_report": {
+    "mesh_checks": true,
+    "passed": 1,
+    "failed": 0,
+    "reports": [
+      {
+        "kind": "part",
+        "name": "SM_RearWing",
+        "file": "\\\\wsl.localhost\\Ubuntu-24.04\\tmp\\f1_2026_staging_v110_flat\\SM_RearWing.glb",
+        "status": "pass",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "LIVERY_UV_SPARSE",
+            "message": "livery UVs use only 18% of the map; decals will look soft"
+          },
+          {
+            "code": "DEGENERATE_FACES",
+            "message": "16 zero-area faces"
+          }
+        ],
+        "stats": {
+          "bounds_min": [
+            -0.275,
+            -0.507,
+            -0.175
+          ],
+          "bounds_max": [
+            0.058,
+            0.507,
+            0.52615
+          ],
+          "bounds_max_deviation_m": 4.9e-05,
+          "material_slots": [
+            "M_Carbon_Exposed",
+            "M_Livery_Accent",
+            "M_Livery_Primary"
+          ],
+          "uv_channels": [
+            "UVMap",
+            "UVMap.001"
+          ],
+          "livery_uv_overlap": 0.0,
+          "livery_uv_coverage": 0.1762,
+          "triangles": {
+            "LOD0": 97188,
+            "LOD1": 34014
+          },
+          "open_edges": 291564
+        }
+      }
+    ]
+  },
+  "validator": "passed",
+  "result": "published"
+}

@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_Halo",
+  "version": "1.1.0",
+  "files": {
+    "SM_Halo.glb": {
+      "sha256": "6409cf8cdab267a475946d500659854bbef225ffba1fc75bb9b5600e2a8fe99f",
+      "bytes": 4937188
+    },
+    "SM_Halo.part.json": {
+      "sha256": "5720db092916b3bc86e32e69d11404f8f5895065c75d46cd9e1dc6012291a5b5",
+      "bytes": 1695
+    }
+  }
+}

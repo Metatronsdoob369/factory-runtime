@@ -1,0 +1,14 @@
+{
+  "part_id": "SM_Chassis",
+  "version": "1.1.0",
+  "files": {
+    "SM_Chassis.glb": {
+      "sha256": "e559b4e14b90b7a180ef51e201fd7cf9dea33fb13bcaf8f62160cfcb0216af12",
+      "bytes": 54612564
+    },
+    "SM_Chassis.part.json": {
+      "sha256": "e97436992276c4108ac0507cef57fb1b8db8a8398fa30bb9b1455c0b0bafca6f",
+      "bytes": 3073
+    }
+  }
+}

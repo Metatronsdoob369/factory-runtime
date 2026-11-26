@@ -1,0 +1,95 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_FrontWing",
+  "version": "1.1.0",
+  "category": "aero",
+  "description": "2026 FIA F1 active-aero 3-element front wing: carbon mainplane, dual slotted adjustable flaps, curved outer endplates with diveplanes, and twin nose pylons.",
+  "source": {
+    "kind": "cad",
+    "file": "/tmp/f1_2026_cad/SM_FrontWing/SM_FrontWing.step",
+    "spec_ref": "SARN-2026-FW-001",
+    "placeholder": false
+  },
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "Origin = SOCKET_mount at nose pylon junction"
+  },
+  "bounds": {
+    "min": [
+      -0.235,
+      -0.932,
+      -0.1486
+    ],
+    "max": [
+      0.3348,
+      0.932,
+      0.103
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 11.5,
+  "materials": [
+    {
+      "slot": "M_Carbon_Exposed",
+      "paintable": false
+    },
+    {
+      "slot": "M_Livery_Accent",
+      "paintable": true,
+      "mask_channel": "G"
+    },
+    {
+      "slot": "M_Livery_Primary",
+      "paintable": true,
+      "mask_channel": "R"
+    }
+  ],
+  "uv": {
+    "channel_count": 2,
+    "names": [
+      "UV_Main",
+      "UV_Livery"
+    ],
+    "livery_channel": 1,
+    "livery_max_overlap": 0.02
+  },
+  "sockets": [
+    {
+      "name": "mount",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 210794,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 77322,
+        "screen_size": 0.35
+      }
+    ]
+  },
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "mount"
+  }
+}

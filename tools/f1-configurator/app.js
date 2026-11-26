@@ -190,6 +190,7 @@ for (const side of [-1, 1]) {
  * 4. Application State & Live Library Loader
  * ========================================================================== */
 const state = {
+  activeSpec: "concept", // "concept" (ASM_SARN_CONCEPT_2026) | "modular" (ASM_SARN_F1_2026)
   assembly: null,
   contracts: {},
   worldBlender: {},
@@ -197,6 +198,11 @@ const state = {
   liveryMaterials: {     // slotName -> Set<THREE.MeshStandardMaterial>
     M_Livery_Primary: new Set(),
     M_Livery_Accent: new Set(),
+  },
+  wrapMaterials: {       // Live 4K SARN+ wrap slots on SM_ConceptSARN
+    M_SARN_SideWrap: new Set(),
+    M_SARN_TopWrap: new Set(),
+    M_Tire_SARN: new Set(),
   },
   allMaterials: new Set(),
   activeLod: 1,          // Default to LOD1 Browser for blazing-fast 60 FPS startup!
@@ -213,6 +219,21 @@ const state = {
     accent: "#f23d08",
     metal: 0.35,
     rough: 0.20,
+  },
+};
+
+const SPEC_URLS = {
+  concept: {
+    url: "/library/assemblies/ASM_SARN_CONCEPT_2026.json",
+    title: "ASM_SARN_CONCEPT_2026 · SARN+ 4K Wrap",
+    sub: "Class-A Sculpted Concept F1 · Bespoke 4K SARN+ Works Livery",
+    env: "5.59 × 2.25 × 1.21 m",
+  },
+  modular: {
+    url: "/library/assemblies/ASM_SARN_F1_2026.json",
+    title: "ASM_SARN_F1_2026 · Modular CAD Spec",
+    sub: "Factory_Mesh_Pipeline v1.0 · 8-Part Socket-Driven CAD Assembly",
+    env: "5.05 × 1.88 × 1.05 m",
   },
 };
 
@@ -242,6 +263,108 @@ function buildSocketGizmos(chassisContract) {
   }
 }
 
+const WRAP_SKIN_CONFIG = {
+  babyblue_copper: {
+    metal: 0.42,
+    rough: 0.20,
+    visor: 0xde6e2c,
+    primary: "#68bae8",
+    accent: "#d4662a",
+  },
+  teal_copper: {
+    metal: 0.56,
+    rough: 0.21,
+    visor: 0xe6722c,
+    primary: "#0c8688",
+    accent: "#de6c2c",
+  },
+  copper_cyan: {
+    metal: 0.68,
+    rough: 0.22,
+    visor: 0x1ee2f0,
+    primary: "#b85a26",
+    accent: "#3ee8f2",
+  },
+  obsidian_chrome: {
+    metal: 0.34,
+    rough: 0.26,
+    visor: 0xff6e18,
+    primary: "#11151d",
+    accent: "#eb6c1c",
+  },
+  glacier_works: {
+    metal: 0.38,
+    rough: 0.19,
+    visor: 0x30e5f2,
+    primary: "#e6ebf2",
+    accent: "#c4581e",
+  },
+};
+
+const wrapTexLoader = new THREE.TextureLoader();
+const wrapTexCache = new Map();
+
+function loadWrapTexture(url) {
+  if (wrapTexCache.has(url)) return Promise.resolve(wrapTexCache.get(url));
+  return new Promise((resolve, reject) => {
+    wrapTexLoader.load(
+      url,
+      (tex) => {
+        tex.flipY = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+        tex.needsUpdate = true;
+        wrapTexCache.set(url, tex);
+        resolve(tex);
+      },
+      undefined,
+      reject
+    );
+  });
+}
+
+async function applyWrapSkin(skinKey) {
+  const cfg = WRAP_SKIN_CONFIG[skinKey] || WRAP_SKIN_CONFIG.babyblue_copper;
+  state.activeWrapSkin = skinKey;
+  if (state.wrapMaterials.M_SARN_SideWrap.size === 0) return;
+
+  const [sideTex, topTex, tireTex] = await Promise.all([
+    loadWrapTexture(`/wraps/${skinKey}_side.png?v=3`),
+    loadWrapTexture(`/wraps/${skinKey}_top.png?v=3`),
+    loadWrapTexture(`/wraps/${skinKey}_tire.png?v=3`),
+  ]);
+
+  for (const m of state.wrapMaterials.M_SARN_SideWrap) {
+    m.map = sideTex;
+    m.metalness = cfg.metal;
+    m.roughness = cfg.rough;
+    m.needsUpdate = true;
+  }
+  for (const m of state.wrapMaterials.M_SARN_TopWrap) {
+    m.map = topTex;
+    m.metalness = cfg.metal;
+    m.roughness = cfg.rough;
+    m.needsUpdate = true;
+  }
+  for (const m of state.wrapMaterials.M_Tire_SARN) {
+    m.map = tireTex;
+    m.needsUpdate = true;
+  }
+  for (const m of state.allMaterials) {
+    if (m.name === "M_Visor_Iridium") {
+      m.color.setHex(cfg.visor);
+      m.needsUpdate = true;
+    }
+  }
+
+  state.currentLivery.metal = cfg.metal;
+  state.currentLivery.rough = cfg.rough;
+  document.getElementById("slider-metal").value = cfg.metal;
+  document.getElementById("val-metal").textContent = cfg.metal.toFixed(2);
+  document.getElementById("slider-rough").value = cfg.rough;
+  document.getElementById("val-rough").textContent = cfg.rough.toFixed(2);
+}
+
 function applyLiveryToMaterials() {
   const pCol = new THREE.Color(state.currentLivery.primary);
   const aCol = new THREE.Color(state.currentLivery.accent);
@@ -254,6 +377,16 @@ function applyLiveryToMaterials() {
   for (const m of state.liveryMaterials.M_Livery_Accent) {
     m.color.copy(aCol);
     m.metalness = Math.max(0.05, state.currentLivery.metal * 0.5);
+    m.roughness = state.currentLivery.rough;
+    m.needsUpdate = true;
+  }
+  for (const m of state.wrapMaterials.M_SARN_SideWrap) {
+    m.metalness = state.currentLivery.metal;
+    m.roughness = state.currentLivery.rough;
+    m.needsUpdate = true;
+  }
+  for (const m of state.wrapMaterials.M_SARN_TopWrap) {
+    m.metalness = state.currentLivery.metal;
     m.roughness = state.currentLivery.rough;
     m.needsUpdate = true;
   }
@@ -305,12 +438,40 @@ function updateInstanceTransforms() {
   }
 }
 
-async function loadAssembly() {
+async function loadAssembly(specKey = state.activeSpec) {
+  state.activeSpec = specKey;
+  const specMeta = SPEC_URLS[specKey] || SPEC_URLS.concept;
+  const loadingEl = document.getElementById("loading");
   const detailEl = document.getElementById("loading-detail");
-  const asm = await fetch("/library/assemblies/ASM_SARN_F1_2026.json").then((r) => r.json());
+  loadingEl.classList.remove("hidden");
+  detailEl.textContent = `Loading ${specMeta.title}…`;
+
+  // Cleanly tear down previous assembly meshes from carRoot
+  for (const child of [...carRoot.children]) {
+    if (child !== socketGizmoGroup) carRoot.remove(child);
+  }
+  socketGizmoGroup.clear();
+  state.contracts = {};
+  state.worldBlender = {};
+  state.instances = {};
+  state.liveryMaterials.M_Livery_Primary.clear();
+  state.liveryMaterials.M_Livery_Accent.clear();
+  state.wrapMaterials.M_SARN_SideWrap.clear();
+  state.wrapMaterials.M_SARN_TopWrap.clear();
+  state.wrapMaterials.M_Tire_SARN.clear();
+  state.allMaterials.clear();
+
+  const wrapSec = document.getElementById("wrap-skin-section");
+  if (wrapSec) wrapSec.style.display = specKey === "concept" ? "" : "none";
+
+  document.getElementById("asm-title").textContent = specMeta.title;
+  document.getElementById("asm-sub").textContent = specMeta.sub;
+  document.getElementById("stat-env").textContent = specMeta.env;
+
+  const asm = await fetch(specMeta.url).then((r) => r.json());
   state.assembly = asm;
 
-  // Load initial livery values from the contract!
+  // Load initial livery values from the contract if present
   const livPrimary = asm.livery?.slots?.M_Livery_Primary;
   const livAccent = asm.livery?.slots?.M_Livery_Accent;
   if (livPrimary?.base_color) state.currentLivery.primary = livPrimary.base_color;
@@ -322,7 +483,7 @@ async function loadAssembly() {
   const uniqueParts = new Map();
   for (const p of asm.parts) uniqueParts.set(p.part_id, p.version);
 
-  detailEl.textContent = `Fetching ${uniqueParts.size} gated part contracts…`;
+  detailEl.textContent = `Fetching ${uniqueParts.size} gated part contract(s)…`;
   await Promise.all(
     [...uniqueParts.entries()].map(async ([partId, ver]) => {
       const c = await fetch(`/library/${partId}/${ver}/${partId}.part.json`).then((r) => r.json());
@@ -332,7 +493,8 @@ async function loadAssembly() {
 
   // Solve exact socket transforms (same math as part_validator.py!)
   state.worldBlender = solveAssemblyWorldMatrices(asm, state.contracts);
-  buildSocketGizmos(state.contracts["SM_Chassis"]);
+  const rootPartId = asm.parts[0]?.part_id;
+  if (state.contracts[rootPartId]) buildSocketGizmos(state.contracts[rootPartId]);
 
   // Load each unique GLB once, then clone cleanly per instance
   const loader = new GLTFLoader();
@@ -348,7 +510,7 @@ async function loadAssembly() {
     })
   );
 
-  // Instantiate all 8 assembly parts strictly via socket transforms
+  // Instantiate all assembly parts strictly via socket transforms
   let totalMass = 0;
   for (const p of asm.parts) {
     const contract = state.contracts[p.part_id];
@@ -370,9 +532,13 @@ async function loadAssembly() {
       const mats = Array.isArray(node.material) ? node.material : [node.material];
       for (const m of mats) {
         if (!m) continue;
+        m.wireframe = state.wireframe;
         state.allMaterials.add(m);
         if (m.name === "M_Livery_Primary") state.liveryMaterials.M_Livery_Primary.add(m);
         if (m.name === "M_Livery_Accent") state.liveryMaterials.M_Livery_Accent.add(m);
+        if (m.name === "M_SARN_SideWrap") state.wrapMaterials.M_SARN_SideWrap.add(m);
+        if (m.name === "M_SARN_TopWrap") state.wrapMaterials.M_SARN_TopWrap.add(m);
+        if (m.name === "M_Tire_SARN") state.wrapMaterials.M_Tire_SARN.add(m);
       }
     });
 
@@ -393,14 +559,18 @@ async function loadAssembly() {
   }
 
   document.getElementById("stat-mass").textContent = `${totalMass.toFixed(1)} kg`;
-  applyLiveryToMaterials();
+  if (specKey === "concept") {
+    await applyWrapSkin(state.activeWrapSkin || "babyblue_copper");
+  } else {
+    applyLiveryToMaterials();
+  }
   updateInstanceTransforms();
   applyLodAndVisibility();
   buildPartsListUI();
-  inspectInstance("chassis");
+  if (asm.parts[0]) inspectInstance(asm.parts[0].instance);
 
   // Dismiss loading overlay
-  document.getElementById("loading").classList.add("hidden");
+  loadingEl.classList.add("hidden");
 }
 
 /* ============================================================================
@@ -507,6 +677,27 @@ document.getElementById("slider-rough").addEventListener("input", (e) => {
   state.currentLivery.rough = parseFloat(e.target.value);
   document.getElementById("val-rough").textContent = state.currentLivery.rough.toFixed(2);
   applyLiveryToMaterials();
+});
+
+// Official 4K SARN+ Branded Wrap Skin Switcher
+document.querySelectorAll("#wrap-skin-grid button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#wrap-skin-grid button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    applyWrapSkin(btn.dataset.skin).catch((err) => console.error("Wrap switch failed:", err));
+  });
+});
+
+// Spec Switcher Segmented Control
+document.querySelectorAll("#spec-seg button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#spec-seg button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    loadAssembly(btn.dataset.spec).catch((err) => {
+      console.error(err);
+      document.getElementById("loading-detail").textContent = `ERROR: ${err.message}`;
+    });
+  });
 });
 
 // LOD Segmented Control

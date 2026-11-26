@@ -1,0 +1,11 @@
+{
+  "part_id": "SM_Halo",
+  "version": "1.1.0",
+  "published_utc": "20261126T120338Z",
+  "sha256": {
+    "SM_Halo.glb": "6409cf8cdab267a475946d500659854bbef225ffba1fc75bb9b5600e2a8fe99f"
+  },
+  "contract_sha256": "035133a2e10702b17c7f2ef6e4c3e1bbb292939a5202c75010aabaa3be2d0316",
+  "validator": "passed",
+  "export_provenance": {}
+}

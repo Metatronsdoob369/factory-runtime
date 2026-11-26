@@ -1,13 +1,13 @@
 """
-CAD WORK ORDER: PART-CHASSIS-2026 (SARN+ / Factory_Mesh_Pipeline)
-2026 FIA F1 Modular Chassis Core (SM_Chassis):
-  - BodyA_MonocoqueNose  (M_Livery_Primary) : Sculpted survival cell, drooping nosecone, cockpit coaming
-  - BodyB_EngineCover    (M_Livery_Primary) : Roll-hoop airbox, tapered teardrop engine cover & rear cowl
-  - BodyC_AeroAccent     (M_Livery_Accent)  : Shark fin spine, nose tip stripe, sidepod top aero lips
-  - BodyD_Sidepods       (M_Livery_Primary) : Sculpted left & right undercut sidepods with Coke-bottle taper
-  - BodyE_FloorDiffuser  (M_Carbon_Exposed) : Venturi floor plank, upturned edge fences, multi-strake diffuser, crash box
-  - BodyF_Suspension     (M_Carbon_Exposed) : Front & rear double-wishbone A-arms, pushrods, hub uprights
-  - BodyG_IntakeCockpit  (M_Intake_Dark)    : Cockpit interior tub, airbox & sidepod intake cavities
+CAD WORK ORDER: PART-CHASSIS-2026 v1.1.0 (SARN+ / Factory_Mesh_Pipeline)
+Aggressive 2026 FIA F1 Ground-Effect Chassis Core (SM_Chassis):
+  - BodyA_MonocoqueNose  (M_Livery_Primary) : Sleek flat-chiseled wedge nose, chamfered survival cell, cockpit coaming
+  - BodyB_EngineCover    (M_Livery_Primary) : Sharp triangular roll-hoop airbox, sleek downwash cannon-duct cover
+  - BodyC_AeroAccent     (M_Livery_Accent)  : Razor dorsal shark fin, overbite sidepod lips, T-cam accents, mirror caps
+  - BodyD_Sidepods       (M_Livery_Primary) : Aggressive shark-mouth overbite sidepods with deep undercut & steep downwash ramp
+  - BodyE_FloorDiffuser  (M_Carbon_Exposed) : Venturi tunnel floor, forward bargeboard fences, edge-wing scrolls, 5-strake diffuser, crash box
+  - BodyF_Suspension     (M_Carbon_Exposed) : Aerodynamic airfoil-section double-wishbone arms, pushrods, upright hubs, mirror stalks, T-cam mast
+  - BodyG_IntakeCockpit  (M_Intake_Dark)    : Cockpit carbon tub, headrest, F1 steering wheel, recessed radiator/airbox cores
 
 Engine: CadQuery 2.8.0 (OpenCASCADE 7.9.3)
 Coordinate System: +X Forward, +Y Left, +Z Up. Units: mm.
@@ -26,366 +26,483 @@ PARAMS = {
     "front_axle_x": 1700.0,
     "rear_axle_x": -1700.0,
     "hub_y": 775.0,
-    "hub_z": 360.0,
-    "floor_z": 45.0,
-    "floor_half_w": 720.0,
-    "sidepod_half_w": 640.0,
-    "airbox_top_z": 970.0,
+    "hub_z": 362.0,
+    "floor_z": 42.0,
+    "floor_half_w": 735.0,
+    "sidepod_half_w": 615.0,
+    "airbox_top_z": 955.0,
 }
 
 
 def plane_x(x_pos: float) -> cq.Plane:
-    """Plane perpendicular to X with local x = +Y (left), local y = +Z (up), normal = +X."""
+    """Plane perpendicular to X: local x = +Y (left), local y = +Z (up), normal = +X."""
     return cq.Plane(origin=(x_pos, 0.0, 0.0), xDir=(0.0, 1.0, 0.0), normal=(1.0, 0.0, 0.0))
 
 
-def rounded_rect_pts(half_w: float, z_bot: float, z_top: float, crown: float = 0.0,
-                     bottom_w_ratio: float = 0.9, n_side: int = 4):
-    """Smooth closed 2D cross-section points in (Y, Z) for aero fuselage lofting."""
-    bw = half_w * bottom_w_ratio
-    h = z_top - z_bot
-    r_top = min(half_w * 0.42, h * 0.42)
-    r_bot = min(bw * 0.25, h * 0.22)
-    pts = [
-        (0.0, z_bot),
-        (bw - r_bot, z_bot),
-        (bw, z_bot + r_bot),
-        (half_w, z_bot + h * 0.48),
-        (half_w - r_top * 0.22, z_top - r_top * 0.45),
-        (half_w - r_top, z_top),
-        (0.0, z_top + crown),
-        (-(half_w - r_top), z_top),
-        (-(half_w - r_top * 0.22), z_top - r_top * 0.45),
-        (-half_w, z_bot + h * 0.48),
-        (-bw, z_bot + r_bot),
-        (-(bw - r_bot), z_bot),
+def plane_y_zup(y_pos: float) -> cq.Plane:
+    """Plane perpendicular to Y: local x = +X (forward), local y = +Z (up), normal = -Y."""
+    return cq.Plane(origin=(0.0, y_pos, 0.0), xDir=(1.0, 0.0, 0.0), normal=(0.0, -1.0, 0.0))
+
+
+def chamfered_section(half_w: float, z_bot: float, z_top: float,
+                      top_w_ratio: float = 0.72, bot_w_ratio: float = 0.84,
+                      crown: float = 10.0, shoulder_z_ratio: float = 0.76):
+    """Crisp, creased F1 carbon monocoque cross-section (polyline, NOT blobby spline!)."""
+    tw = half_w * top_w_ratio
+    bw = half_w * bot_w_ratio
+    zs = z_bot + (z_top - z_bot) * shoulder_z_ratio
+    zb_ch = z_bot + (z_top - z_bot) * 0.14
+    return [
+        ( 0.0,    z_bot),
+        ( bw,     z_bot),
+        ( half_w, zb_ch),
+        ( half_w, zs),
+        ( tw,     z_top),
+        ( 0.0,    z_top + crown),
+        (-tw,     z_top),
+        (-half_w, zs),
+        (-half_w, zb_ch),
+        (-bw,     z_bot),
     ]
-    return pts
 
 
-def build_loft_from_stations(stations):
-    """Loft a smooth closed B-Rep solid through [(x, [(y,z), ...]), ...]."""
+def loft_crisp(stations, ruled: bool = True) -> cq.Workplane:
+    """Loft crisp creased polyline cross-sections along X."""
     wires = []
     for x_pos, pts in stations:
-        w = cq.Workplane(plane_x(x_pos)).spline(pts, includeCurrent=False).close().val()
+        w = cq.Workplane(plane_x(x_pos)).polyline(pts).close().val()
         wires.append(w)
-    solid = cq.Solid.makeLoft(wires, ruled=False)
+    solid = cq.Solid.makeLoft(wires, ruled=ruled)
     return cq.Workplane("XY").newObject([solid])
 
 
 def build_body_a_monocoque(p: dict) -> cq.Workplane:
-    """Survival cell + drooping 2026 nosecone with carved cockpit opening."""
-    # Station tuple: (x, half_w, z_bot, z_top, crown, bottom_w_ratio)
+    """Sleek flat-chiseled F1 nosecone & sharp-shouldered survival cell."""
+    # (x, half_w, z_bot, z_top, top_w_ratio, bot_w_ratio, crown, shoulder_z_ratio)
     specs = [
-        (-850.0,  265.0, 120.0, 620.0, 20.0, 0.85),
-        (-350.0,  285.0,  95.0, 635.0, 18.0, 0.88),
-        ( 150.0,  285.0,  95.0, 625.0, 15.0, 0.88),
-        ( 520.0,  270.0, 105.0, 610.0, 16.0, 0.84),
-        (1050.0,  225.0, 130.0, 560.0, 18.0, 0.78),
-        (1550.0,  165.0, 155.0, 445.0, 16.0, 0.74),
-        (2020.0,  118.0, 170.0, 325.0, 14.0, 0.76),
-        (2320.0,   88.0, 178.0, 258.0, 12.0, 0.80),
-        (2460.0,   52.0, 185.0, 224.0,  8.0, 0.82),
+        (-860.0, 245.0, 115.0, 595.0, 0.76, 0.82,  8.0, 0.78),
+        (-360.0, 265.0,  90.0, 618.0, 0.80, 0.86,  6.0, 0.78),
+        ( 160.0, 265.0,  90.0, 608.0, 0.78, 0.86,  6.0, 0.78),
+        ( 520.0, 250.0, 102.0, 598.0, 0.76, 0.84,  8.0, 0.76),
+        (1050.0, 200.0, 125.0, 535.0, 0.70, 0.82, 10.0, 0.74),
+        (1580.0, 145.0, 152.0, 415.0, 0.68, 0.84, 10.0, 0.72),
+        (2060.0, 106.0, 168.0, 282.0, 0.72, 0.88,  8.0, 0.68),
+        (2360.0,  86.0, 174.0, 224.0, 0.78, 0.90,  6.0, 0.65),
+        (2520.0,  64.0, 178.0, 202.0, 0.82, 0.92,  4.0, 0.62),
     ]
     stations = [
-        (x, rounded_rect_pts(hw, zb, zt, cr, br))
-        for (x, hw, zb, zt, cr, br) in specs
+        (x, chamfered_section(hw, zb, zt, tr, br, cr, sr))
+        for (x, hw, zb, zt, tr, br, cr, sr) in specs
     ]
-    mono = build_loft_from_stations(stations)
+    mono = loft_crisp(stations, ruled=True)
 
-    # Carve cockpit opening (X from -360 to +380, Y half-width 210, tapered oval)
+    # Crisp F1 cockpit opening cutout (clean trapezoid/oval opening)
     cockpit_cut = (
         cq.Workplane("XY")
         .workplane(offset=240.0)
-        .moveTo(380.0, 0.0)
-        .spline([
-            (320.0, 145.0),
-            (120.0, 205.0),
-            (-160.0, 208.0),
-            (-340.0, 150.0),
-            (-380.0, 0.0),
-            (-340.0, -150.0),
-            (-160.0, -208.0),
-            (120.0, -205.0),
-            (320.0, -145.0),
-            (380.0, 0.0),
+        .polyline([
+            ( 375.0,  110.0),
+            ( 150.0,  195.0),
+            (-210.0,  198.0),
+            (-355.0,  145.0),
+            (-355.0, -145.0),
+            (-210.0, -198.0),
+            ( 150.0, -195.0),
+            ( 375.0, -110.0),
         ])
         .close()
         .extrude(500.0)
     )
-    mono = mono.cut(cockpit_cut)
-    return mono
+    return mono.cut(cockpit_cut)
 
 
 def build_body_b_engine_cover(p: dict) -> cq.Workplane:
-    """Airbox roll hoop + teardrop engine cover tapering cleanly to rear crash structure."""
-    top_z = p["airbox_top_z"]
-    specs = [
-        (-2160.0,  95.0, 360.0, 560.0, 12.0, 0.85),
-        (-1750.0, 145.0, 260.0, 645.0, 16.0, 0.82),
-        (-1250.0, 215.0, 240.0, 775.0, 22.0, 0.84),
-        ( -780.0, 250.0, 340.0, 910.0, 28.0, 0.88),
-        ( -420.0, 210.0, 560.0, top_z - 15.0, 25.0, 0.90),
-        ( -270.0, 145.0, 670.0, top_z - 35.0, 18.0, 0.85),
-    ]
+    """Sharp triangular FIA roll-hoop airbox + sleek tight downwash engine cover (NO blimp!)."""
+    tz = p["airbox_top_z"]
+    # Sharp triangular/pentagonal modern F1 airbox tapering tightly into cannon cooling ducts
     stations = [
-        (x, rounded_rect_pts(hw, zb, zt, cr, br))
-        for (x, hw, zb, zt, cr, br) in specs
+        (-2160.0, [
+            (  0.0, 325.0), ( 78.0, 345.0), ( 88.0, 470.0), ( 48.0, 545.0), (  0.0, 560.0),
+            (-48.0, 545.0), (-88.0, 470.0), (-78.0, 345.0),
+        ]),
+        (-1680.0, [
+            (  0.0, 240.0), (135.0, 265.0), (160.0, 490.0), ( 72.0, 620.0), (  0.0, 645.0),
+            (-72.0, 620.0), (-160.0, 490.0), (-135.0, 265.0),
+        ]),
+        (-1120.0, [
+            (  0.0, 225.0), (195.0, 260.0), (220.0, 535.0), (105.0, 740.0), (  0.0, 785.0),
+            (-105.0, 740.0), (-220.0, 535.0), (-195.0, 260.0),
+        ]),
+        ( -620.0, [
+            (  0.0, 360.0), (225.0, 400.0), (215.0, 625.0), (130.0, 865.0), (  0.0, tz - 15.0),
+            (-130.0, 865.0), (-215.0, 625.0), (-225.0, 400.0),
+        ]),
+        ( -305.0, [
+            (  0.0, 610.0), (155.0, 635.0), (145.0, 760.0), ( 98.0, 910.0), (  0.0, tz),
+            (-98.0, 910.0), (-145.0, 760.0), (-155.0, 635.0),
+        ]),
     ]
-    cover = build_loft_from_stations(stations)
+    cover = loft_crisp(stations, ruled=True)
 
-    # Recessed airbox intake scoop at the front face
+    # Sharp triangular/trapezoidal airbox intake scoop opening
     scoop = (
-        cq.Workplane(plane_x(-240.0))
-        .center(0.0, 825.0)
-        .ellipse(92.0, 88.0)
+        cq.Workplane(plane_x(-285.0))
+        .polyline([
+            (  0.0, 912.0),
+            ( 88.0, 745.0),
+            ( 68.0, 685.0),
+            (-68.0, 685.0),
+            (-88.0, 745.0),
+        ])
+        .close()
         .extrude(-180.0)
     )
     return cover.cut(scoop)
 
 
-def build_body_c_aero_accent(p: dict) -> cq.Workplane:
-    """Distinct accent aero pieces: dorsal shark fin + sidepod top trim lips."""
-    # Dorsal shark fin spine along X in [-1960, -760]
-    fin_pts = [
-        (-760.0, 885.0),
-        (-1100.0, 895.0),
-        (-1620.0, 865.0),
-        (-1960.0, 790.0),
-        (-1960.0, 560.0),
-        (-1400.0, 660.0),
-        (-760.0, 740.0),
-    ]
-    # Plane with normal +Y so extrude(22) centered around Y=0
-    fin_plane = cq.Plane(origin=(0.0, -11.0, 0.0), xDir=(1.0, 0.0, 0.0), normal=(0.0, 1.0, 0.0))
-    # Remember yDir = normal x xDir = (0,1,0) x (1,0,0) = (0,0,-1), so pass -z!
-    fin = (
-        cq.Workplane(fin_plane)
-        .polyline([(x, -z) for (x, z) in fin_pts])
-        .close()
-        .extrude(22.0)
-    )
-
-    # Left & right sidepod top intake eyebrow blades (distinct racing accent sitting cleanly on top intake edge)
-    acc = fin
-    for side in (1.0, -1.0):
-        lip = (
-            cq.Workplane("XY")
-            .workplane(offset=558.0)
-            .moveTo(648.0, side * 270.0)
-            .lineTo(575.0, side * 595.0)
-            .lineTo(445.0, side * 605.0)
-            .lineTo(445.0, side * 530.0)
-            .lineTo(545.0, side * 525.0)
-            .lineTo(612.0, side * 270.0)
-            .close()
-            .extrude(20.0)
-        )
-        acc = acc.union(lip)
-
-    return acc
-
-
 def build_body_d_sidepods(p: dict) -> cq.Workplane:
-    """Sculpted left & right undercut F1 sidepods with Coke-bottle taper."""
+    """
+    Aggressive 2026 Shark-Mouth Overbite Downwash Sidepods (ZERO jalapeño puffiness!):
+    - Crisp flat-angled top deck with sharp outer shoulder crease
+    - Dramatic deep lower undercut exposing the Venturi floor beneath
+    - Steep downwash waterside ramp sloping smoothly down toward the rear diffuser
+    """
     sw = p["sidepod_half_w"]
     combined = None
+
     for side in (1.0, -1.0):
-        # Asymmetric cross-section per X station (inboard attaches to monocoque, outboard sculpted undercut)
+        # 7-vertex sharp-creased cross-section per X station:
+        # (y_in_bot, z_bot) -> (y_undercut, z_bot) -> (y_mid_out, z_mid) ->
+        # (y_shoulder, z_sh) -> (y_top_out, z_top) -> (y_in_top, z_top_in) -> (y_in_bot, z_mid_in)
         station_defs = [
-            # (x, y_in, y_out_bot, y_out_mid, y_out_top, z_bot, z_top)
-            (-1260.0, 150.0, 210.0, 285.0, 235.0, 115.0, 395.0),
-            ( -880.0, 210.0, 310.0, 465.0, 410.0, 120.0, 485.0),
-            ( -400.0, 235.0, 420.0, sw - 20.0, sw - 65.0, 145.0, 540.0),
-            (  150.0, 240.0, 460.0, sw, sw - 35.0, 185.0, 555.0),
-            (  540.0, 235.0, 410.0, sw - 30.0, sw - 20.0, 265.0, 550.0),
-            (  615.0, 235.0, 340.0, 515.0, 545.0, 320.0, 545.0),
+            # Rear Coke-bottle termination — tight against gearbox, low downwash exit
+            (-1320.0, 140.0, 185.0, 240.0, 230.0, 200.0, 125.0, 215.0, 315.0, 345.0),
+            # Mid-rear downwash ramp dropping sharply
+            ( -900.0, 185.0, 255.0, 395.0, 415.0, 355.0, 130.0, 265.0, 395.0, 435.0),
+            # Mid-body aggressive undercut & crisp high shoulder
+            ( -420.0, 210.0, 305.0, 530.0, sw - 25.0, sw - 90.0, 145.0, 320.0, 470.0, 505.0),
+            # Forward wide shoulder + deep undercut tunnel underneath
+            (  140.0, 220.0, 315.0, 555.0, sw, sw - 65.0, 175.0, 355.0, 515.0, 540.0),
+            # Radiator inlet bulkhead (tall crisp side, high undercut clearance)
+            (  545.0, 220.0, 295.0, 510.0, sw - 20.0, sw - 50.0, 245.0, 385.0, 525.0, 542.0),
+            # Forward shark-mouth overbite hood extending ahead of lower inlet lip
+            (  665.0, 225.0, 275.0, 445.0, sw - 55.0, sw - 85.0, 380.0, 445.0, 520.0, 535.0),
         ]
         wires = []
-        for (x, yin, yob, yom, yot, zb, zt) in station_defs:
-            zm = (zb + zt) * 0.55
+        for (x, yin, yuc, ymo, ysh, yto, zb, zm, zt, zti) in station_defs:
             pts = [
                 (side * yin, zb),
-                (side * yob, zb),
-                (side * yom, zm),
-                (side * yot, zt),
-                (side * yin, zt),
+                (side * yuc, zb),
+                (side * ymo, zm),
+                (side * ysh, zt - 18.0),
+                (side * yto, zt),
+                (side * yin, zti),
             ]
             if side < 0:
                 pts = list(reversed(pts))
-            w = cq.Workplane(plane_x(x)).spline(pts, includeCurrent=False).close().val()
+            w = cq.Workplane(plane_x(x)).polyline(pts).close().val()
             wires.append(w)
-        pod = cq.Workplane("XY").newObject([cq.Solid.makeLoft(wires, ruled=False)])
+        pod = cq.Workplane("XY").newObject([cq.Solid.makeLoft(wires, ruled=True)])
 
-        # Recessed radiator intake opening on front face
+        # Crisp rectangular/trapezoidal shark-mouth radiator intake cut under the overbite lip
         inlet = (
-            cq.Workplane(plane_x(635.0))
-            .center(side * 405.0, 445.0)
-            .rect(250.0, 145.0)
-            .extrude(-190.0)
+            cq.Workplane(plane_x(685.0))
+            .polyline([
+                (side * 255.0, 325.0),
+                (side * 520.0, 355.0),
+                (side * 545.0, 488.0),
+                (side * 255.0, 495.0),
+            ] if side > 0 else [
+                (side * 255.0, 495.0),
+                (side * 545.0, 488.0),
+                (side * 520.0, 355.0),
+                (side * 255.0, 325.0),
+            ])
+            .close()
+            .extrude(-245.0)
         )
         pod = pod.cut(inlet)
         combined = pod if combined is None else combined.union(pod)
     return combined
 
 
+def build_body_c_aero_accent(p: dict) -> cq.Workplane:
+    """Razor-sharp racing accent parts: tall dorsal shark fin, overbite hood strips, mirror caps, T-cam."""
+    # 1. Razor-thin tall F1 carbon/accent dorsal shark fin (14mm thick!)
+    fin_pts = [
+        (-580.0, 915.0),
+        (-1120.0, 885.0),
+        (-1680.0, 825.0),
+        (-2020.0, 740.0),
+        (-2020.0, 510.0),
+        (-1450.0, 610.0),
+        (-580.0, 760.0),
+    ]
+    fin = cq.Workplane(plane_y_zup(7.0)).polyline(fin_pts).close().extrude(14.0)
+
+    # 2. Broadcast T-cam wing atop the roll-hoop airbox (iconic F1 silhouette!)
+    tcam_wing = (
+        cq.Workplane("XY")
+        .workplane(offset=p["airbox_top_z"] + 58.0)
+        .center(-365.0, 0.0)
+        .box(78.0, 295.0, 18.0, centered=(True, True, False))
+    )
+    acc = fin.union(tcam_wing)
+
+    # 3. Crisp sidepod overbite eyebrow accent strips + aerodynamic side mirrors
+    for side in (1.0, -1.0):
+        # Flush leading edge accent blade on top of shark-mouth overbite
+        eyebrow = (
+            cq.Workplane("XY")
+            .workplane(offset=532.0)
+            .polyline([
+                (675.0, side * 245.0),
+                (655.0, side * 545.0),
+                (555.0, side * 575.0),
+                (555.0, side * 515.0),
+                (620.0, side * 490.0),
+                (635.0, side * 245.0),
+            ])
+            .close()
+            .extrude(14.0)
+        )
+        # Sculpted F1 aero wing mirror housing
+        mirror = (
+            cq.Workplane("XY")
+            .workplane(offset=625.0)
+            .center(455.0, side * 475.0)
+            .box(95.0, 138.0, 44.0, centered=(True, True, False))
+        )
+        # Front wheel wake deflector top accent winglet
+        wake_lip = (
+            cq.Workplane("XY")
+            .workplane(offset=660.0)
+            .center(1560.0, side * 585.0)
+            .box(195.0, 18.0, 28.0, centered=(True, True, False))
+        )
+        acc = acc.union(eyebrow).union(mirror).union(wake_lip)
+
+    return acc
+
+
 def build_body_e_floor_diffuser(p: dict) -> cq.Workplane:
-    """2026 Venturi floor, upturned edge fences, rear diffuser tunnels, and rear crash box."""
+    """Detailed 2026 Venturi floor, forward tunnel bargeboard fences, edge wing, 5-strake diffuser, crash box."""
     fz = p["floor_z"]
     fw = p["floor_half_w"]
 
-    # Main floor silhouette (clears front wheels X<=1260 and rear wheels X>=-1260 outboard, tapers between rear tires)
     floor_poly = [
-        ( 1040.0,  220.0),
-        (  860.0,  fw - 60.0),
-        (  550.0,  fw),
+        ( 1080.0,  205.0),
+        (  880.0,  fw - 45.0),
+        (  560.0,  fw),
         (-1120.0,  fw),
-        (-1280.0,  515.0),
-        (-1960.0,  495.0),
-        (-1960.0, -495.0),
-        (-1280.0, -515.0),
+        (-1290.0,  510.0),
+        (-1980.0,  495.0),
+        (-1980.0, -495.0),
+        (-1290.0, -510.0),
         (-1120.0, -fw),
-        (  550.0, -fw),
-        (  860.0, -(fw - 60.0)),
-        ( 1040.0, -220.0),
+        (  560.0, -fw),
+        (  880.0, -(fw - 45.0)),
+        ( 1080.0, -205.0),
     ]
-    floor = cq.Workplane("XY").workplane(offset=fz).polyline(floor_poly).close().extrude(34.0)
+    floor = cq.Workplane("XY").workplane(offset=fz).polyline(floor_poly).close().extrude(28.0)
 
-    # Upturned floor edge wing fences (L/R)
+    # Edge wing scroll fences + forward Venturi tunnel inlet fences (3 per side!)
     for side in (1.0, -1.0):
-        fence = (
+        edge_wing = (
             cq.Workplane("XY")
-            .workplane(offset=fz + 28.0)
-            .moveTo(540.0, side * (fw - 18.0))
-            .lineTo(-1080.0, side * (fw - 18.0))
-            .lineTo(-1080.0, side * fw)
-            .lineTo(540.0, side * fw)
+            .workplane(offset=fz + 22.0)
+            .polyline([
+                (  560.0, side * (fw - 26.0)),
+                (-1080.0, side * (fw - 26.0)),
+                (-1080.0, side * fw),
+                (  560.0, side * fw),
+            ])
             .close()
-            .extrude(52.0)
+            .extrude(42.0)
         )
-        floor = floor.union(fence)
+        floor = floor.union(edge_wing)
 
-    # Rear diffuser ramp + 4 vertical diffuser strakes
-    diff_plane = cq.Plane(origin=(0.0, -475.0, 0.0), xDir=(1.0, 0.0, 0.0), normal=(0.0, 1.0, 0.0))
+        # 3 angled Venturi tunnel inlet fences ahead of sidepods
+        for idx, (y_in, y_out, h_f) in enumerate([(330.0, 390.0, 145.0), (470.0, 545.0, 130.0), (610.0, 695.0, 115.0)]):
+            fence = (
+                cq.Workplane("XY")
+                .workplane(offset=fz + 24.0)
+                .polyline([
+                    (895.0 - idx * 35.0, side * y_in),
+                    (610.0 - idx * 30.0, side * y_out),
+                    (610.0 - idx * 30.0, side * (y_out + 12.0)),
+                    (895.0 - idx * 35.0, side * (y_in + 12.0)),
+                ])
+                .close()
+                .extrude(h_f)
+            )
+            floor = floor.union(fence)
+
+    # Aggressive rear diffuser ramp + 5 vertical strakes
     diff_ramp = (
-        cq.Workplane(diff_plane)
+        cq.Workplane(plane_y_zup(475.0))
         .polyline([
-            (-1450.0, -(fz + 34.0)),
-            (-1960.0, -(fz + 210.0)),
-            (-1960.0, -(fz + 245.0)),
-            (-1450.0, -(fz + 75.0)),
+            (-1440.0, fz + 28.0),
+            (-1980.0, fz + 220.0),
+            (-1980.0, fz + 252.0),
+            (-1440.0, fz + 68.0),
         ])
         .close()
         .extrude(950.0)
     )
     floor = floor.union(diff_ramp)
 
-    for y_strake in (-360.0, -160.0, 160.0, 360.0):
-        sp = cq.Plane(origin=(0.0, y_strake - 7.0, 0.0), xDir=(1.0, 0.0, 0.0), normal=(0.0, 1.0, 0.0))
+    for y_strake in (-390.0, -210.0, 0.0, 210.0, 390.0):
         strake = (
-            cq.Workplane(sp)
+            cq.Workplane(plane_y_zup(y_strake + 6.0))
             .polyline([
-                (-1480.0, -(fz + 34.0)),
-                (-1960.0, -(fz + 34.0)),
-                (-1960.0, -(fz + 215.0)),
-                (-1480.0, -(fz + 65.0)),
+                (-1460.0, fz + 28.0),
+                (-1980.0, fz + 28.0),
+                (-1980.0, fz + 225.0),
+                (-1460.0, fz + 62.0),
             ])
             .close()
-            .extrude(14.0)
+            .extrude(12.0)
         )
         floor = floor.union(strake)
 
-    # Rear FIA crash structure / rain-light box (mounts SM_RearWing at X=-2120, Z=520)
+    # Rear FIA crash structure / rain-light housing
     crash = (
         cq.Workplane("XY")
-        .workplane(offset=255.0)
-        .moveTo(-1850.0, -110.0)
-        .lineTo(-2140.0, -78.0)
-        .lineTo(-2140.0,  78.0)
-        .lineTo(-1850.0, 110.0)
+        .workplane(offset=245.0)
+        .polyline([
+            (-1850.0, -102.0),
+            (-2145.0,  -72.0),
+            (-2145.0,   72.0),
+            (-1850.0,  102.0),
+        ])
         .close()
-        .extrude(270.0)
+        .extrude(280.0)
     )
-    floor = floor.union(crash)
-    return floor
+    return floor.union(crash)
 
 
-def build_strut(p0, p1, radius: float = 16.0) -> cq.Workplane:
-    """Aerodynamic tubular wishbone/pushrod strut connecting two 3D points."""
+def build_aero_strut(p0, p1, w_chord: float = 28.0, h_thick: float = 12.0) -> cq.Workplane:
+    """Flattened airfoil-section carbon wishbone/pushrod strut connecting two 3D points."""
     dx, dy, dz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
     length = math.sqrt(dx * dx + dy * dy + dz * dz)
     direction = (dx / length, dy / length, dz / length)
-    # Build orthonormal basis for plane at p0 with normal = direction
     ref = (0.0, 0.0, 1.0) if abs(direction[2]) < 0.9 else (1.0, 0.0, 0.0)
-    # xDir = ref x direction
     ux = ref[1] * direction[2] - ref[2] * direction[1]
     uy = ref[2] * direction[0] - ref[0] * direction[2]
     uz = ref[0] * direction[1] - ref[1] * direction[0]
     un = math.sqrt(ux * ux + uy * uy + uz * uz)
     pl = cq.Plane(origin=p0, xDir=(ux / un, uy / un, uz / un), normal=direction)
-    return cq.Workplane(pl).circle(radius).extrude(length)
+    return cq.Workplane(pl).ellipse(w_chord * 0.5, h_thick * 0.5).extrude(length)
 
 
 def build_body_f_suspension(p: dict) -> cq.Workplane:
-    """Front & rear double-wishbone A-arms, pushrods, and upright hub knuckles."""
+    """Airfoil double-wishbones, pushrods, upright hubs, wheel wake deflectors, mirror stalks & T-cam stalk."""
     fx, rx = p["front_axle_x"], p["rear_axle_x"]
     hz = p["hub_z"]
-    hy_knuckle = p["hub_y"] - 145.0  # 630 mm — meets inboard hub cleanly inside rim barrel
+    hy_knuckle = p["hub_y"] - 145.0  # 630 mm
 
-    susp = None
+    # T-cam central carbon mast atop airbox
+    susp = (
+        cq.Workplane("XY")
+        .workplane(offset=p["airbox_top_z"] - 18.0)
+        .center(-365.0, 0.0)
+        .box(68.0, 26.0, 82.0, centered=(True, True, False))
+    )
+
+    # Pitot aero sensor mast on forward nose
+    pitot = (
+        cq.Workplane("XY")
+        .workplane(offset=545.0)
+        .center(860.0, 0.0)
+        .box(16.0, 12.0, 95.0, centered=(True, True, False))
+    )
+    susp = susp.union(pitot)
 
     def add(s):
         nonlocal susp
-        susp = s if susp is None else susp.union(s)
+        susp = susp.union(s)
 
     for side in (1.0, -1.0):
-        # --- Front double-wishbone + pushrod (anchored solidly inside drooping monocoque nose) ---
+        # Front double-wishbone + pushrod (anchored solidly inside monocoque nose)
         kn_top = (fx, side * hy_knuckle, hz + 95.0)
         kn_bot = (fx, side * hy_knuckle, hz - 95.0)
-        add(build_strut((fx + 140.0, side *  95.0, hz - 25.0), kn_top, 13.0))
-        add(build_strut((fx - 260.0, side * 145.0, hz + 60.0), kn_top, 13.0))
-        add(build_strut((fx + 140.0, side *  95.0, hz - 145.0), kn_bot, 14.0))
-        add(build_strut((fx - 260.0, side * 145.0, hz - 155.0), kn_bot, 14.0))
-        # Diagonal pushrod anchored into front monocoque upper bulkhead
-        add(build_strut((fx - 210.0, side * 135.0, hz + 75.0), kn_bot, 11.0))
-        # Front upright hub carrier
-        add(build_strut((fx, side * (hy_knuckle - 15.0), hz), (fx, side * (hy_knuckle + 55.0), hz), 58.0))
+        add(build_aero_strut((fx + 145.0, side *  95.0, hz - 35.0), kn_top, 30.0, 13.0))
+        add(build_aero_strut((fx - 265.0, side * 145.0, hz + 52.0), kn_top, 30.0, 13.0))
+        add(build_aero_strut((fx + 145.0, side *  95.0, hz - 150.0), kn_bot, 32.0, 14.0))
+        add(build_aero_strut((fx - 265.0, side * 145.0, hz - 155.0), kn_bot, 32.0, 14.0))
+        add(build_aero_strut((fx - 210.0, side * 135.0, hz + 68.0), kn_bot, 22.0, 11.0))
+        # Upright hub knuckle
+        add(build_aero_strut((fx, side * (hy_knuckle - 15.0), hz), (fx, side * (hy_knuckle + 55.0), hz), 110.0, 110.0))
 
-        # --- Rear double-wishbone + pullrod/driveshaft ---
-        rkn_top = (rx, side * hy_knuckle, hz + 115.0)
-        rkn_bot = (rx, side * hy_knuckle, hz - 100.0)
-        add(build_strut((rx + 260.0, side * 155.0, hz + 105.0), rkn_top, 15.0))
-        add(build_strut((rx - 190.0, side * 115.0, hz + 95.0),  rkn_top, 15.0))
-        add(build_strut((rx + 250.0, side * 165.0, hz - 135.0), rkn_bot, 16.0))
-        add(build_strut((rx - 180.0, side * 115.0, hz - 125.0), rkn_bot, 16.0))
-        # Driveshaft + tie rod
-        add(build_strut((rx, side * 130.0, hz), (rx, side * (hy_knuckle + 55.0), hz), 22.0))
-        add(build_strut((rx, side * (hy_knuckle - 15.0), hz), (rx, side * (hy_knuckle + 55.0), hz), 62.0))
+        # Front over-wheel carbon wake deflector vane (signature 2022–2026 F1 detail!)
+        deflector = (
+            cq.Workplane(plane_y_zup(side * 585.0 + 7.0))
+            .polyline([
+                (1760.0, 610.0),
+                (1655.0, 668.0),
+                (1455.0, 665.0),
+                (1365.0, 560.0),
+                (1420.0, 515.0),
+                (1520.0, 595.0),
+                (1690.0, 590.0),
+            ])
+            .close()
+            .extrude(14.0)
+        )
+        add(deflector)
+
+        # Sculpted horizontal + vertical aero mirror stalk
+        add(build_aero_strut((455.0, side * 245.0, 585.0), (455.0, side * 475.0, 635.0), 34.0, 10.0))
+        add(build_aero_strut((455.0, side * 475.0, 525.0), (455.0, side * 475.0, 635.0), 38.0, 10.0))
+
+        # Rear double-wishbone + driveshaft + upright hub
+        rkn_top = (rx, side * hy_knuckle, hz + 112.0)
+        rkn_bot = (rx, side * hy_knuckle, hz - 98.0)
+        add(build_aero_strut((rx + 265.0, side * 150.0, hz + 102.0), rkn_top, 32.0, 14.0))
+        add(build_aero_strut((rx - 195.0, side * 105.0, hz + 92.0),  rkn_top, 32.0, 14.0))
+        add(build_aero_strut((rx + 255.0, side * 160.0, hz - 135.0), rkn_bot, 34.0, 15.0))
+        add(build_aero_strut((rx - 185.0, side * 105.0, hz - 125.0), rkn_bot, 34.0, 15.0))
+        add(build_aero_strut((rx, side * 125.0, hz), (rx, side * (hy_knuckle + 55.0), hz), 38.0, 38.0))
+        add(build_aero_strut((rx, side * (hy_knuckle - 15.0), hz), (rx, side * (hy_knuckle + 55.0), hz), 118.0, 118.0))
 
     return susp
 
 
 def build_body_g_intake_cockpit(p: dict) -> cq.Workplane:
-    """Dark cockpit seat bucket + recessed airbox/radiator depth plugs."""
+    """Cockpit seat bucket, padded headrest, F1 steering wheel, and dark airbox/radiator cores."""
     seat = (
         cq.Workplane("XY")
-        .workplane(offset=150.0)
-        .center(-20.0, 0.0)
-        .ellipse(310.0, 185.0)
-        .extrude(130.0)
+        .workplane(offset=155.0)
+        .center(-35.0, 0.0)
+        .box(580.0, 340.0, 115.0, centered=(True, True, False))
     )
-    airbox_plug = (
-        cq.Workplane(plane_x(-390.0))
-        .center(0.0, 825.0)
-        .ellipse(86.0, 82.0)
-        .extrude(30.0)
+    # Cockpit headrest collar behind driver
+    headrest = (
+        cq.Workplane("XY")
+        .workplane(offset=540.0)
+        .center(-245.0, 0.0)
+        .box(165.0, 320.0, 95.0, centered=(True, True, False))
     )
-    out = seat.union(airbox_plug)
+    # Iconic butterfly F1 steering wheel inside cockpit
+    wheel = (
+        cq.Workplane(plane_x(245.0))
+        .center(0.0, 525.0)
+        .rect(260.0, 138.0)
+        .extrude(26.0)
+    )
+    airbox_core = (
+        cq.Workplane(plane_x(-425.0))
+        .center(0.0, 775.0)
+        .rect(145.0, 175.0)
+        .extrude(25.0)
+    )
+    out = seat.union(headrest).union(wheel).union(airbox_core)
     for side in (1.0, -1.0):
         rad = (
             cq.Workplane(plane_x(465.0))
-            .center(side * 405.0, 445.0)
-            .rect(235.0, 130.0)
+            .center(side * 395.0, 415.0)
+            .rect(250.0, 145.0)
             .extrude(25.0)
         )
         out = out.union(rad)
@@ -420,7 +537,7 @@ def build_all(params: dict, out_dir: str):
             raise RuntimeError(f"Invalid CAD solid in {part_id}/{name}: valid={shape.isValid()} solids={len(solids)}")
         assy.add(wp, name=name)
         stl_path = os.path.join(out_dir, f"{part_id}_{name}.stl")
-        cq.exporters.export(wp, stl_path, tolerance=0.25, angularTolerance=0.18)
+        cq.exporters.export(wp, stl_path, tolerance=0.22, angularTolerance=0.16)
         audit["bodies"][name] = {
             "material_slot": mat,
             "solids": len(solids),
@@ -438,20 +555,14 @@ def build_all(params: dict, out_dir: str):
     audit["step"] = step_path
     audit["elapsed_s"] = round(time.time() - t0, 2)
 
-    audit_path = os.path.join(out_dir, f"{part_id}_audit.json")
-    with open(audit_path, "w", encoding="utf-8") as fh:
+    with open(os.path.join(out_dir, f"{part_id}_audit.json"), "w", encoding="utf-8") as fh:
         json.dump(audit, fh, indent=2)
-    print(f"[cad-factory] {part_id} built in {audit['elapsed_s']}s -> {out_dir}")
+    print(f"[cad-factory] {part_id} v1.1.0 built in {audit['elapsed_s']}s -> {out_dir}")
     return audit
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="/tmp/f1_2026_cad/SM_Chassis")
-    ap.add_argument("--check-mutation", action="store_true")
     args = ap.parse_args()
     build_all(PARAMS, args.out)
-    if args.check_mutation:
-        mut = dict(PARAMS, sidepod_half_w=PARAMS["sidepod_half_w"] + 40.0)
-        build_all(mut, args.out + "_mut")
-        print("[cad-factory] Mutation sanity check PASSED")

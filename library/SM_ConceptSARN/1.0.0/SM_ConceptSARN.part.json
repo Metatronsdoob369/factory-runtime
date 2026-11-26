@@ -1,0 +1,92 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_ConceptSARN",
+  "version": "1.0.0",
+  "category": "chassis",
+  "description": "Class-A Sculpted Concept F1 Chassis wrapped in bespoke 4K SARN+ Works 2026 livery, woven 2x2 twill carbon fiber, iridium visor, and SARN P-Zero soft compound slicks.",
+  "source": {
+    "kind": "cad",
+    "file": "F1_Assembly.STL (SolidWorks Concept F1 + SARN+ 4K Wrap)",
+    "spec_ref": "SARN-CONCEPT-2026",
+    "placeholder": false
+  },
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "pivot": {
+    "type": "vehicle_origin",
+    "note": "Mid-wheelbase on ground plane Z=0"
+  },
+  "bounds": {
+    "min": [
+      -2.5279,
+      -1.1251,
+      0.0
+    ],
+    "max": [
+      3.063,
+      1.1251,
+      1.2074
+    ],
+    "tolerance_m": 0.01
+  },
+  "mass_kg": 768.0,
+  "materials": [
+    {
+      "slot": "M_Rim_SatinAlloy",
+      "paintable": false
+    },
+    {
+      "slot": "M_Tire_SARN",
+      "paintable": false
+    },
+    {
+      "slot": "M_Helmet_SARN",
+      "paintable": false
+    },
+    {
+      "slot": "M_Visor_Iridium",
+      "paintable": false
+    },
+    {
+      "slot": "M_SARN_SideWrap",
+      "paintable": false
+    },
+    {
+      "slot": "M_SARN_TopWrap",
+      "paintable": false
+    },
+    {
+      "slot": "M_Carbon_Exposed",
+      "paintable": false
+    },
+    {
+      "slot": "M_Hub_AnodizedOrange",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 1,
+    "names": [
+      "UV_Main"
+    ]
+  },
+  "sockets": [],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 273100,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 104598,
+        "screen_size": 0.35
+      }
+    ]
+  }
+}

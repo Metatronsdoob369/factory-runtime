@@ -29,7 +29,7 @@ from f1_2026_spec import SPEC_2026, MATERIAL_PRESETS
 PARTS_CONFIG = [
     {
         "part_id": "SM_Chassis",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "category": "chassis",
         "pivot_type": "vehicle_origin",
         "pivot_note": "Mid-wheelbase on ground plane Z=0; +X forward, +Y left, +Z up",
@@ -43,7 +43,7 @@ PARTS_CONFIG = [
     },
     {
         "part_id": "SM_FrontWing",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "category": "aero",
         "pivot_type": "attach_point",
         "pivot_note": "Origin = SOCKET_mount at nose pylon junction",
@@ -57,7 +57,7 @@ PARTS_CONFIG = [
     },
     {
         "part_id": "SM_RearWing",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "category": "aero",
         "pivot_type": "attach_point",
         "pivot_note": "Origin = SOCKET_mount at rear crash structure pylon saddle",
@@ -71,7 +71,7 @@ PARTS_CONFIG = [
     },
     {
         "part_id": "SM_Halo",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "category": "cockpit",
         "pivot_type": "attach_point",
         "pivot_note": "Origin = SOCKET_mount at front cockpit bulkhead clevis",
@@ -205,8 +205,13 @@ def normalize_one(cfg: dict, cad_root: str, staging_root: str):
         obj = bpy.context.active_object
         obj.name = bname
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        # Smooth shading with sharp CAD creases preserved
+        # Smooth shading with razor-sharp CAD creases preserved (EdgeSplit at 32 deg -> crisp speculars in Three.js!)
         bpy.ops.object.shade_smooth()
+        es = obj.modifiers.new(name="SharpCreases", type="EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(32.0)
+        es.use_edge_sharp = True
+        bpy.ops.object.modifier_apply(modifier=es.name)
         mat = get_or_create_material(slot_name)
         obj.data.materials.clear()
         obj.data.materials.append(mat)
@@ -226,11 +231,9 @@ def normalize_one(cfg: dict, cad_root: str, staging_root: str):
     lod0.data.name = part_id
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Remove degenerate/duplicate vertices lightly so normals & UVs are clean
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.remove_doubles(threshold=0.0001)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    # Light merge ONLY on coplanar/nearly-coincident verts BEFORE edge split would be destructive;
+    # keep sharp split normals intact! Just validate mesh data.
+    lod0.data.validate(clean_customdata=False)
 
     has_livery = bool(cfg["paintable_slots"])
     unwrap_mesh(lod0, has_livery)
@@ -251,6 +254,7 @@ def normalize_one(cfg: dict, cad_root: str, staging_root: str):
     dec.ratio = cfg["lod1_ratio"]
     dec.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier=dec.name)
+    lod1.data.validate(clean_customdata=False)
     lod1_tris = count_tris(lod1)
 
     # Compute exact world bounds from LOD0

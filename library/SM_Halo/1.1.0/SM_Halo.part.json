@@ -1,0 +1,90 @@
+{
+  "contract_version": "1.0",
+  "part_id": "SM_Halo",
+  "version": "1.1.0",
+  "category": "cockpit",
+  "description": "2026 FIA Grade-5 Titanium cockpit halo hoop with aerodynamic fairing and chassis mounting clevises.",
+  "source": {
+    "kind": "cad",
+    "file": "/tmp/f1_2026_cad/SM_Halo/SM_Halo.step",
+    "spec_ref": "SARN-2026-HL-001",
+    "placeholder": false
+  },
+  "frame": {
+    "units": "m",
+    "up": "+Z",
+    "forward": "+X"
+  },
+  "pivot": {
+    "type": "attach_point",
+    "note": "Origin = SOCKET_mount at front cockpit bulkhead clevis"
+  },
+  "bounds": {
+    "min": [
+      -0.856,
+      -0.2926,
+      -0.018
+    ],
+    "max": [
+      0.038,
+      0.2928,
+      0.2388
+    ],
+    "tolerance_m": 0.005
+  },
+  "mass_kg": 7.0,
+  "materials": [
+    {
+      "slot": "M_Livery_Primary",
+      "paintable": true,
+      "mask_channel": "R"
+    },
+    {
+      "slot": "M_Titanium",
+      "paintable": false
+    }
+  ],
+  "uv": {
+    "channel_count": 2,
+    "names": [
+      "UV_Main",
+      "UV_Livery"
+    ],
+    "livery_channel": 1,
+    "livery_max_overlap": 0.02
+  },
+  "sockets": [
+    {
+      "name": "mount",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "lods": {
+    "strategy": "both",
+    "levels": [
+      {
+        "level": 0,
+        "max_triangles": 29467,
+        "screen_size": 1.0
+      },
+      {
+        "level": 1,
+        "max_triangles": 10835,
+        "screen_size": 0.35
+      }
+    ]
+  },
+  "attaches_to": {
+    "category": "chassis",
+    "via_socket": "mount"
+  }
+}

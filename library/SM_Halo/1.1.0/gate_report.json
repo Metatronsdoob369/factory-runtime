@@ -1,0 +1,53 @@
+{
+  "part": "SM_Halo",
+  "checked_utc": "20261126T120335Z",
+  "contract": "/tmp/f1_2026_staging_v110_flat/SM_Halo.part.json",
+  "assets": [
+    "/tmp/f1_2026_staging_v110_flat/SM_Halo.glb"
+  ],
+  "validator_report": {
+    "mesh_checks": true,
+    "passed": 1,
+    "failed": 0,
+    "reports": [
+      {
+        "kind": "part",
+        "name": "SM_Halo",
+        "file": "\\\\wsl.localhost\\Ubuntu-24.04\\tmp\\f1_2026_staging_v110_flat\\SM_Halo.glb",
+        "status": "pass",
+        "errors": [],
+        "warnings": [],
+        "stats": {
+          "bounds_min": [
+            -0.856,
+            -0.29261,
+            -0.018
+          ],
+          "bounds_max": [
+            0.038,
+            0.29276,
+            0.23885
+          ],
+          "bounds_max_deviation_m": 4.5e-05,
+          "material_slots": [
+            "M_Livery_Primary",
+            "M_Titanium"
+          ],
+          "uv_channels": [
+            "UVMap",
+            "UVMap.001"
+          ],
+          "livery_uv_overlap": 0.0,
+          "livery_uv_coverage": 0.2988,
+          "triangles": {
+            "LOD0": 28016,
+            "LOD1": 9804
+          },
+          "open_edges": 84048
+        }
+      }
+    ]
+  },
+  "validator": "passed",
+  "result": "published"
+}
