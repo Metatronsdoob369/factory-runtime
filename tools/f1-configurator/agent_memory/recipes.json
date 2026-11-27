@@ -1,0 +1,114 @@
+{
+  "version": "1.0",
+  "recipes": [
+    {
+      "name": "gulf_reveal",
+      "description": "Baby Blue + Liquid Copper hero reveal with smooth turntable spin and 3/4 camera",
+      "actions": [
+        {
+          "tool": "set_spec",
+          "args": {
+            "spec": "concept"
+          }
+        },
+        {
+          "tool": "set_kit",
+          "args": {
+            "skin": "babyblue_copper"
+          }
+        },
+        {
+          "tool": "set_camera",
+          "args": {
+            "preset": "hero"
+          }
+        },
+        {
+          "tool": "set_toggles",
+          "args": {
+            "turntable": true,
+            "spinWheels": false,
+            "wireframe": false
+          }
+        }
+      ],
+      "uses": 0,
+      "created_at": "2026-11-26T15:55:00Z"
+    },
+    {
+      "name": "stealth_night_run",
+      "description": "Obsidian Stealth + Chrome Crest in side profile with spinning wheels and satin carbon finish",
+      "actions": [
+        {
+          "tool": "set_spec",
+          "args": {
+            "spec": "concept"
+          }
+        },
+        {
+          "tool": "set_kit",
+          "args": {
+            "skin": "obsidian_chrome"
+          }
+        },
+        {
+          "tool": "set_finish",
+          "args": {
+            "metal": 0.42,
+            "rough": 0.24
+          }
+        },
+        {
+          "tool": "set_camera",
+          "args": {
+            "preset": "side"
+          }
+        },
+        {
+          "tool": "set_toggles",
+          "args": {
+            "turntable": false,
+            "spinWheels": true,
+            "wireframe": false
+          }
+        }
+      ],
+      "uses": 0,
+      "created_at": "2026-11-26T15:55:00Z"
+    },
+    {
+      "name": "cad_socket_breakdown",
+      "description": "Switch to Modular CAD 2026 spec, explode sockets to 65%, enable 3D socket gizmos, and frame hero 3/4",
+      "actions": [
+        {
+          "tool": "set_spec",
+          "args": {
+            "spec": "modular"
+          }
+        },
+        {
+          "tool": "set_explode",
+          "args": {
+            "amount": 0.65
+          }
+        },
+        {
+          "tool": "set_toggles",
+          "args": {
+            "showSockets": true,
+            "turntable": false,
+            "wireframe": false
+          }
+        },
+        {
+          "tool": "set_camera",
+          "args": {
+            "preset": "hero"
+          }
+        }
+      ],
+      "uses": 1,
+      "created_at": "2026-11-26T15:55:00Z"
+    }
+  ]
+}

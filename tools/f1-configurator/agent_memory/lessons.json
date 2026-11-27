@@ -1,0 +1,33 @@
+{
+  "version": "1.0",
+  "lessons": [
+    {
+      "id": "L-001",
+      "topic": "glTF Three.js Texture Swap Orientation",
+      "category": "webgl",
+      "insight": "Always set tex.flipY = false and tex.colorSpace = THREE.SRGBColorSpace when hot-swapping 4K wrap PNGs onto GLB meshes, otherwise the SARN+ wordmark flips upside down and washes out.",
+      "created_at": "2026-11-26T15:55:00Z"
+    },
+    {
+      "id": "L-002",
+      "topic": "Blender to Three.js Socket Matrix Conjugation",
+      "category": "cad",
+      "insight": "Socket transforms in Factory_Mesh_Pipeline are authored in Blender Z-up (+X fwd, +Y left, +Z up) and conjugated into Three.js Y-up via W_three = B * W_blender * B^T so modular parts snap with sub-millimeter precision.",
+      "created_at": "2026-11-26T15:55:00Z"
+    },
+    {
+      "id": "L-003",
+      "topic": "Liquid Metallic Copper vs Satin Gulf Baby Blue PBR",
+      "category": "materials",
+      "insight": "Heavy liquid copper looks richest at metallic 0.65-0.72 / roughness 0.20-0.24, while lighter pearlescent Baby Blue reads cleanest around metallic 0.38-0.45 / roughness 0.18-0.22 so highlights don't turn grey.",
+      "created_at": "2026-11-26T15:55:00Z"
+    },
+    {
+      "id": "L-004",
+      "topic": "Mac Mic + BlackHole Audio Split",
+      "category": "audio",
+      "insight": "The Windows/WSL2 bench has no mic; run browser Web Speech capture and TTS playback on the Mac (or iPhone) over HTTPS/WSS so voice input uses the Mac mic and spoken replies route straight to Mac speakers or BlackHole.",
+      "created_at": "2026-11-26T15:55:00Z"
+    }
+  ]
+}

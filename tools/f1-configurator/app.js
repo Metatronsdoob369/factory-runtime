@@ -972,6 +972,8 @@ function connectRemoteHub() {
       applyRemoteOrbit(msg.dx, msg.dy, msg.dz);
     } else if (msg.type === "patch") {
       applyRemotePatch(msg.patch).catch((e) => console.error("Remote patch error:", e));
+    } else if (msg.type === "copilot_event") {
+      renderCopilotEvent(msg, false);
     }
   };
   ws.onclose = () => {
@@ -1036,6 +1038,131 @@ document.getElementById("btn-copy-url").addEventListener("click", async () => {
     setTimeout(() => { document.getElementById("btn-copy-url").textContent = "Copy"; }, 1200);
   } catch {}
 });
+
+/* ============================================================================
+ * 8. Apex State-Aware Voice & OTJ Co-Pilot Dock (Mac Mic / BlackHole Ready)
+ * ========================================================================== */
+let copilotVoiceEnabled = true;
+let speechRec = null;
+let isListening = false;
+
+function speakAloud(text) {
+  if (!copilotVoiceEnabled || !text || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.06;
+    u.pitch = 0.98;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
+function renderCopilotEvent(ev, shouldSpeak = true) {
+  const speechEl = document.getElementById("copilot-speech");
+  const tipEl = document.getElementById("copilot-tip");
+  const pillsEl = document.getElementById("copilot-pills");
+  const memEl = document.getElementById("copilot-mem");
+
+  if (speechEl && ev.speech) speechEl.textContent = ev.speech;
+  if (tipEl) {
+    tipEl.textContent = ev.otj_tip ? `OTJ: ${ev.otj_tip}` : "";
+    tipEl.style.display = ev.otj_tip ? "" : "none";
+  }
+  if (pillsEl) {
+    pillsEl.innerHTML = "";
+    const acts = ev.actions_executed || ev.actions || [];
+    for (const a of acts) {
+      const span = document.createElement("span");
+      span.className = "copilot-pill";
+      const argStr = a.args ? Object.values(a.args).slice(0, 2).join(", ") : "";
+      span.textContent = `⚡ ${a.tool}${argStr ? `(${argStr})` : ""}`;
+      pillsEl.appendChild(span);
+    }
+  }
+  if (memEl && ev.memory_stats) {
+    memEl.textContent = `${ev.memory_stats.recipes_count} recipes · ${ev.memory_stats.lessons_count} lessons`;
+  }
+  if (shouldSpeak && ev.speech) speakAloud(ev.speech);
+}
+
+async function askCopilot(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  const speechEl = document.getElementById("copilot-speech");
+  if (speechEl) speechEl.textContent = `Thinking on "${clean}"…`;
+  try {
+    const res = await fetch("/api/copilot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean, clientRole: "viewer" }),
+    }).then((r) => r.json());
+    if (res.ok) renderCopilotEvent(res, true);
+  } catch (err) {
+    if (speechEl) speechEl.textContent = `Co-pilot error: ${err.message}`;
+  }
+}
+
+document.getElementById("copilot-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const inp = document.getElementById("copilot-input");
+  const val = inp.value;
+  inp.value = "";
+  askCopilot(val);
+});
+
+document.querySelectorAll("#copilot-chips button").forEach((btn) => {
+  btn.addEventListener("click", () => askCopilot(btn.dataset.prompt));
+});
+
+document.getElementById("btn-voice-out")?.addEventListener("click", (e) => {
+  copilotVoiceEnabled = !copilotVoiceEnabled;
+  e.currentTarget.classList.toggle("active", copilotVoiceEnabled);
+  e.currentTarget.textContent = copilotVoiceEnabled ? "Voice ON" : "Muted";
+  if (!copilotVoiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+
+document.getElementById("btn-mic")?.addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = document.getElementById("btn-mic");
+  const speechEl = document.getElementById("copilot-speech");
+  if (!SR) {
+    if (speechEl) speechEl.textContent = "Browser SpeechRecognition unavailable here — open /remote in Chrome/Safari on your Mac or iPhone to use the mic!";
+    return;
+  }
+  if (isListening && speechRec) {
+    speechRec.stop();
+    return;
+  }
+  speechRec = new SR();
+  speechRec.lang = "en-US";
+  speechRec.interimResults = false;
+  speechRec.onstart = () => {
+    isListening = true;
+    btn.classList.add("listening");
+    if (speechEl) speechEl.textContent = "Listening on mic… speak your command or OTJ question.";
+  };
+  speechRec.onresult = (ev) => {
+    const transcript = ev.results?.[0]?.[0]?.transcript || "";
+    if (transcript) askCopilot(transcript);
+  };
+  speechRec.onerror = (ev) => {
+    if (speechEl) speechEl.textContent = `Mic note: ${ev.error}. Tip: open /remote on your Mac or iPhone for mic input.`;
+  };
+  speechRec.onend = () => {
+    isListening = false;
+    btn.classList.remove("listening");
+  };
+  speechRec.start();
+});
+
+// Hydrate memory badge on load
+fetch("/api/copilot/memory")
+  .then((r) => r.json())
+  .then((m) => {
+    const el = document.getElementById("copilot-mem");
+    if (el && m.stats) el.textContent = `${m.stats.recipes_count} recipes · ${m.stats.lessons_count} lessons`;
+  })
+  .catch(() => {});
 
 buildPresetsUI();
 syncLiveryInputs();

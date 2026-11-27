@@ -60,6 +60,36 @@
     </div>
   </header>
 
+  <!-- Apex: State-Aware Voice OTJ Race Engineer Dock -->
+  <section class="copilot-dock" id="copilot-dock">
+    <div class="copilot-head">
+      <div class="copilot-title-row">
+        <span class="copilot-dot"></span>
+        <span class="copilot-name">APEX · OTJ CO-PILOT</span>
+        <span class="copilot-mem" id="copilot-mem">3 recipes · 4 lessons</span>
+      </div>
+      <div class="copilot-head-actions">
+        <a class="copilot-mini-btn" href="/api/docs" target="_blank" rel="noopener" title="Living Studio API Docs">API</a>
+        <button class="copilot-mini-btn active" id="btn-voice-out" title="Speak replies aloud (Mac / BlackHole output)">Voice ON</button>
+      </div>
+    </div>
+    <div class="copilot-body" id="copilot-body">
+      <div class="copilot-speech" id="copilot-speech">Ready on the pit wall. Ask me to swap kits, explode CAD sockets, explain PBR shaders, or save a custom recipe.</div>
+      <div class="copilot-tip" id="copilot-tip">Tip: Open /remote on your Mac or iPhone to use the Mac mic + BlackHole audio while driving this 3D studio live.</div>
+      <div class="copilot-pills" id="copilot-pills"></div>
+    </div>
+    <div class="copilot-chips" id="copilot-chips">
+      <button data-prompt="Run cad socket breakdown and explain the socket coordinates">CAD Breakdown</button>
+      <button data-prompt="Switch to Racing Teal, side profile, and explain clearcoat roughness">Teal + PBR Lesson</button>
+      <button data-prompt="Run gulf reveal">Gulf Reveal</button>
+    </div>
+    <form class="copilot-form" id="copilot-form">
+      <button type="button" class="mic-btn" id="btn-mic" title="Voice Input (Browser Mic)">🎙</button>
+      <input type="text" id="copilot-input" placeholder="Talk or ask Apex (e.g. 'Save this as Monaco Night')…" autocomplete="off" />
+      <button type="submit" class="send-btn" id="btn-copilot-send">Ask</button>
+    </form>
+  </section>
+
   <!-- Camera Presets -->
   <nav class="cam-bar" id="cam-bar">
     <button class="cam-btn active" data-cam="hero">Hero 3/4</button>

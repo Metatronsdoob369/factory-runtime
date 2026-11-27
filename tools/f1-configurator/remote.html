@@ -267,6 +267,84 @@
       accent-color: var(--copper);
       cursor: pointer;
     }
+
+    /* Apex Voice Comms Card (Mac Mic / BlackHole Ready) */
+    .voice-hero-btn {
+      width: 100%;
+      padding: 14px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(62, 232, 242, 0.45);
+      background: linear-gradient(135deg, rgba(222, 108, 44, 0.25), rgba(62, 232, 242, 0.18));
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+    }
+    .voice-hero-btn.listening {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.3);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+    }
+    .voice-form {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .voice-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 14, 0.85);
+      color: #eef4fc;
+      font-size: 13px;
+    }
+    .voice-form button {
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 0;
+      background: var(--copper);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .voice-reply {
+      margin-top: 9px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #e6f2ff;
+    }
+    .voice-tip {
+      margin-top: 6px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(62, 232, 242, 0.08);
+      border-left: 2px solid var(--cyan);
+      font-size: 11px;
+      color: #b5d6ea;
+    }
+    .voice-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .voice-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(222, 108, 44, 0.22);
+      border: 1px solid rgba(222, 108, 44, 0.5);
+      color: #ffd8c0;
+    }
   </style>
 </head>
 <body>
@@ -283,6 +361,22 @@
       <span id="status-text">LINKING</span>
     </div>
   </header>
+
+  <!-- Apex Voice OTJ Co-Pilot (Mac Mic + BlackHole / iPhone Mic Ready) -->
+  <section class="card">
+    <div class="card-head">
+      <span>Apex · Voice OTJ Co-Pilot</span>
+      <span id="remote-mem-badge">MAC / PHONE MIC</span>
+    </div>
+    <button class="voice-hero-btn" id="btn-remote-mic">🎙 Tap to Talk to Apex</button>
+    <form class="voice-form" id="remote-copilot-form">
+      <input type="text" id="remote-copilot-input" placeholder="Ask Apex or give a studio command…" autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+    <div class="voice-reply" id="remote-voice-reply">Tap the mic on your Mac (routes out to speakers / BlackHole) or phone to build &amp; learn live.</div>
+    <div class="voice-tip" id="remote-voice-tip" style="display:none"></div>
+    <div class="voice-pills" id="remote-voice-pills"></div>
+  </section>
 
   <!-- On-Demand 4K Kit Switcher -->
   <section class="card">
@@ -507,9 +601,104 @@
         } else if (msg.type === "patch" && msg.patch) {
           Object.assign(localState, msg.patch);
           renderUI();
+        } else if (msg.type === "copilot_event") {
+          renderRemoteCopilot(msg, false);
         }
       };
     }
+
+    function speakRemote(text) {
+      if (!text || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.06;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function renderRemoteCopilot(ev, speak = true) {
+      const rep = document.getElementById("remote-voice-reply");
+      const tip = document.getElementById("remote-voice-tip");
+      const pills = document.getElementById("remote-voice-pills");
+      const mem = document.getElementById("remote-mem-badge");
+      if (rep && ev.speech) rep.textContent = ev.speech;
+      if (tip) {
+        tip.textContent = ev.otj_tip ? `OTJ: ${ev.otj_tip}` : "";
+        tip.style.display = ev.otj_tip ? "" : "none";
+      }
+      if (pills) {
+        pills.innerHTML = "";
+        for (const a of (ev.actions_executed || ev.actions || [])) {
+          const s = document.createElement("span");
+          s.className = "voice-pill";
+          s.textContent = `⚡ ${a.tool}`;
+          pills.appendChild(s);
+        }
+      }
+      if (mem && ev.memory_stats) {
+        mem.textContent = `${ev.memory_stats.recipes_count}R · ${ev.memory_stats.lessons_count}L`;
+      }
+      if (speak && ev.speech) speakRemote(ev.speech);
+    }
+
+    async function askRemoteCopilot(text) {
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      document.getElementById("remote-voice-reply").textContent = `Apex thinking on "${clean}"…`;
+      try {
+        const res = await fetch("/api/copilot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: clean, clientRole: "remote" }),
+        }).then((r) => r.json());
+        if (res.ok) renderRemoteCopilot(res, true);
+      } catch (err) {
+        document.getElementById("remote-voice-reply").textContent = `Error: ${err.message}`;
+      }
+    }
+
+    document.getElementById("remote-copilot-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("remote-copilot-input");
+      const v = inp.value;
+      inp.value = "";
+      askRemoteCopilot(v);
+    });
+
+    let remoteRec = null;
+    let remoteListening = false;
+    document.getElementById("btn-remote-mic").addEventListener("click", () => {
+      vibrate(14);
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById("btn-remote-mic");
+      if (!SR) {
+        document.getElementById("remote-voice-reply").textContent = "SpeechRecognition needs Chrome or Safari over HTTPS.";
+        return;
+      }
+      if (remoteListening && remoteRec) { remoteRec.stop(); return; }
+      remoteRec = new SR();
+      remoteRec.lang = "en-US";
+      remoteRec.interimResults = false;
+      remoteRec.onstart = () => {
+        remoteListening = true;
+        btn.classList.add("listening");
+        btn.textContent = "🔴 Listening… Tap to Stop";
+      };
+      remoteRec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript || "";
+        if (transcript) askRemoteCopilot(transcript);
+      };
+      remoteRec.onerror = (ev) => {
+        document.getElementById("remote-voice-reply").textContent = `Mic status: ${ev.error}`;
+      };
+      remoteRec.onend = () => {
+        remoteListening = false;
+        btn.classList.remove("listening");
+        btn.textContent = "🎙 Tap to Talk to Apex";
+      };
+      remoteRec.start();
+    });
 
     // Kit skin taps
     document.querySelectorAll("#skin-list .skin-btn").forEach((btn) => {

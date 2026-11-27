@@ -11,6 +11,12 @@ import path from "path";
 import fs from "fs";
 import os from "os";
 import QRCode from "qrcode";
+import {
+  getDocsMarkdown,
+  getMemorySnapshot,
+  getToolsManifest,
+  handleCopilotMessage,
+} from "./copilot.mjs";
 
 const PORT = Number(process.env.PORT || 8796);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -145,7 +151,46 @@ const server = Bun.serve({
         ...detectNetworkUrls(PORT),
         peers: getPeerCounts(),
         state: sharedState,
+        memory: getMemorySnapshot().stats,
       });
+    }
+
+    // Self-describing Studio & OTJ Co-Pilot Tool Registry
+    if (pathname === "/api/tools") {
+      return Response.json(getToolsManifest());
+    }
+
+    // Living API & OTJ Documentation
+    if (pathname === "/api/docs") {
+      return new Response(getDocsMarkdown(), {
+        headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-cache" },
+      });
+    }
+
+    // Self-Improving Memory Inspector (recipes + lessons + telemetry stats)
+    if (pathname === "/api/copilot/memory") {
+      return Response.json(getMemorySnapshot());
+    }
+
+    // State-Aware Voice / Text OTJ Race Engineer endpoint
+    if (pathname === "/api/copilot" && req.method === "POST") {
+      let body = {};
+      try { body = await req.json(); } catch {}
+      const applyPatch = (patch) => {
+        Object.assign(sharedState, patch);
+        broadcast({ type: "patch", patch, from: "agent" });
+      };
+      const result = await handleCopilotMessage(body, sharedState, getPeerCounts(), applyPatch);
+      broadcast({
+        type: "copilot_event",
+        userText: body.text || "",
+        speech: result.speech,
+        otj_tip: result.otj_tip,
+        actions: result.actions_executed,
+        brain: result.brain,
+        memory_stats: result.memory_stats,
+      });
+      return Response.json(result);
     }
 
     // Offline SVG QR code generator
