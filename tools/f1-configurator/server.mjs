@@ -22,6 +22,94 @@ const PORT = Number(process.env.PORT || 8796);
 const HOST = process.env.HOST || "0.0.0.0";
 const APP_DIR = import.meta.dir;
 const LIB_DIR = path.resolve(APP_DIR, "../../library");
+const KOKORO_PYTHON = process.env.KOKORO_PYTHON || "/home/themachinist/.local/share/edge-tts-venv/bin/python";
+const TTS_WORKER_SCRIPT = path.join(APP_DIR, "tts_worker.py");
+
+export const VOICE_PRESETS = [
+  { id: "bm_george",  label: "George (British F1 Engineer)" },
+  { id: "bm_daniel",  label: "Daniel (British Tech Director)" },
+  { id: "am_fenrir",  label: "Fenrir (Deep US Lead)" },
+  { id: "am_michael", label: "Michael (Warm US Studio)" },
+  { id: "am_onyx",    label: "Onyx (Broadcast Baritone)" },
+  { id: "af_heart",   label: "Heart (Natural Studio Female)" },
+  { id: "af_bella",   label: "Bella (Crisp Modern Female)" },
+  { id: "bf_emma",    label: "Emma (British Analyst)" },
+];
+
+// Warm persistent Kokoro v1.0 Neural TTS Worker
+let ttsProc = null;
+let ttsReady = false;
+let ttsNextId = 1;
+const ttsPending = new Map();
+
+function startTtsWorker() {
+  if (!fs.existsSync(KOKORO_PYTHON) || !fs.existsSync(TTS_WORKER_SCRIPT)) {
+    console.warn("[f1-configurator] Kokoro TTS runtime not found; /api/tts disabled.");
+    return;
+  }
+  ttsReady = false;
+  ttsProc = Bun.spawn([KOKORO_PYTHON, "-u", TTS_WORKER_SCRIPT], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+
+  (async () => {
+    const reader = ttsProc.stdout.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          try {
+            const msg = JSON.parse(line);
+            if (msg.ready) {
+              ttsReady = true;
+              console.log(`[f1-configurator] Kokoro v1.0 Neural TTS ready (${msg.voices_count} voices)`);
+              continue;
+            }
+            const p = ttsPending.get(msg.id);
+            if (p) {
+              ttsPending.delete(msg.id);
+              clearTimeout(p.timer);
+              p.resolve(msg);
+            }
+          } catch {}
+        }
+      }
+    } catch {}
+    ttsReady = false;
+    for (const [id, p] of ttsPending.entries()) {
+      clearTimeout(p.timer);
+      p.reject(new Error("TTS worker exited"));
+      ttsPending.delete(id);
+    }
+  })();
+}
+
+function synthesizeKokoroWav(text, voice = "bm_george", speed = 1.02) {
+  return new Promise((resolve, reject) => {
+    if (!ttsProc || !ttsReady) {
+      return reject(new Error("Kokoro TTS worker warming up or unavailable"));
+    }
+    const id = String(ttsNextId++);
+    const timer = setTimeout(() => {
+      ttsPending.delete(id);
+      reject(new Error("Kokoro TTS timeout"));
+    }, 20000);
+    ttsPending.set(id, { resolve, reject, timer });
+    ttsProc.stdin.write(JSON.stringify({ id, text, voice, speed }) + "\n");
+  });
+}
+
+startTtsWorker();
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -101,6 +189,7 @@ const sharedState = {
   turntable: false,
   showSockets: false,
   wireframe: false,
+  voice: "bm_george",
 };
 
 const clients = new Set();
@@ -170,6 +259,37 @@ const server = Bun.serve({
     // Self-Improving Memory Inspector (recipes + lessons + telemetry stats)
     if (pathname === "/api/copilot/memory") {
       return Response.json(getMemorySnapshot());
+    }
+
+    // Kokoro v1.0 Neural TTS Voices List
+    if (pathname === "/api/tts/voices") {
+      return Response.json({ ready: ttsReady, active: sharedState.voice, voices: VOICE_PRESETS });
+    }
+
+    // Kokoro v1.0 Neural TTS Synthesis -> Studio 24kHz WAV
+    if (pathname === "/api/tts" && req.method === "POST") {
+      let body = {};
+      try { body = await req.json(); } catch {}
+      const text = String(body.text || "").trim().slice(0, 900);
+      const voice = String(body.voice || sharedState.voice || "bm_george");
+      const speed = Number(body.speed || 1.02);
+      if (!text) return Response.json({ ok: false, error: "Empty text" }, { status: 400 });
+      try {
+        const res = await synthesizeKokoroWav(text, voice, speed);
+        if (!res.ok) return Response.json({ ok: false, error: res.error }, { status: 500 });
+        const wavBytes = Buffer.from(res.b64, "base64");
+        return new Response(wavBytes, {
+          headers: {
+            "Content-Type": "audio/wav",
+            "Content-Length": String(wavBytes.length),
+            "X-TTS-Voice": res.voice,
+            "X-TTS-Duration": String(res.dur_s),
+            "Cache-Control": "no-store",
+          },
+        });
+      } catch (err) {
+        return Response.json({ ok: false, error: err.message }, { status: 503 });
+      }
     }
 
     // State-Aware Voice / Text OTJ Race Engineer endpoint
@@ -263,7 +383,7 @@ const server = Bun.serve({
         const allowed = [
           "spec", "wrapSkin", "camera", "lod", "explode",
           "metal", "rough", "primary", "accent",
-          "spinWheels", "turntable", "showSockets", "wireframe",
+          "spinWheels", "turntable", "showSockets", "wireframe", "voice",
         ];
         const cleanPatch = {};
         for (const k of allowed) {

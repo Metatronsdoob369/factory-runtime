@@ -70,8 +70,21 @@
       </div>
       <div class="copilot-head-actions">
         <a class="copilot-mini-btn" href="/api/docs" target="_blank" rel="noopener" title="Living Studio API Docs">API</a>
-        <button class="copilot-mini-btn active" id="btn-voice-out" title="Speak replies aloud (Mac / BlackHole output)">Voice ON</button>
+        <button class="copilot-mini-btn active" id="btn-voice-out" title="Speak replies via Kokoro v1.0 Neural TTS">Kokoro ON</button>
       </div>
+    </div>
+    <div class="voice-select-row">
+      <select id="copilot-voice-select" title="Kokoro v1.0 Neural Voice">
+        <option value="bm_george">George · British F1 Engineer</option>
+        <option value="bm_daniel">Daniel · British Tech Director</option>
+        <option value="am_fenrir">Fenrir · Deep US Lead</option>
+        <option value="am_michael">Michael · Warm US Studio</option>
+        <option value="am_onyx">Onyx · Broadcast Baritone</option>
+        <option value="af_heart">Heart · Studio Female</option>
+        <option value="af_bella">Bella · Crisp Modern Female</option>
+        <option value="bf_emma">Emma · British Analyst</option>
+      </select>
+      <button type="button" class="copilot-mini-btn" id="btn-test-voice">Test Voice</button>
     </div>
     <div class="copilot-body" id="copilot-body">
       <div class="copilot-speech" id="copilot-speech">Ready on the pit wall. Ask me to swap kits, explode CAD sockets, explain PBR shaders, or save a custom recipe.</div>

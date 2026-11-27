@@ -954,6 +954,11 @@ async function applyRemotePatch(patch) {
     for (const m of state.allMaterials) m.wireframe = state.wireframe;
     document.getElementById("btn-wire").classList.toggle("active", state.wireframe);
   }
+  if ("voice" in patch && patch.voice) {
+    activeKokoroVoice = patch.voice;
+    const sel = document.getElementById("copilot-voice-select");
+    if (sel) sel.value = patch.voice;
+  }
 }
 
 function connectRemoteHub() {
@@ -1040,21 +1045,47 @@ document.getElementById("btn-copy-url").addEventListener("click", async () => {
 });
 
 /* ============================================================================
- * 8. Apex State-Aware Voice & OTJ Co-Pilot Dock (Mac Mic / BlackHole Ready)
+ * 8. Apex State-Aware Voice & OTJ Co-Pilot Dock (Kokoro v1.0 Neural TTS)
  * ========================================================================== */
 let copilotVoiceEnabled = true;
+let activeKokoroVoice = "bm_george";
 let speechRec = null;
 let isListening = false;
+const ttsPlayer = new Audio();
+let activeAudioUrl = null;
 
-function speakAloud(text) {
-  if (!copilotVoiceEnabled || !text || !("speechSynthesis" in window)) return;
+function stopSpeaking() {
+  try { ttsPlayer.pause(); ttsPlayer.currentTime = 0; } catch {}
+  if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = null; }
+  if ("speechSynthesis" in window) try { window.speechSynthesis.cancel(); } catch {}
+}
+
+async function speakAloud(text) {
+  if (!copilotVoiceEnabled || !text) return;
+  stopSpeaking();
   try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.06;
-    u.pitch = 0.98;
-    window.speechSynthesis.speak(u);
-  } catch {}
+    const resp = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: activeKokoroVoice, speed: 1.03 }),
+    });
+    if (resp.ok) {
+      const blob = await resp.blob();
+      activeAudioUrl = URL.createObjectURL(blob);
+      ttsPlayer.src = activeAudioUrl;
+      await ttsPlayer.play();
+      return;
+    }
+  } catch (err) {
+    console.warn("Kokoro TTS fallback:", err);
+  }
+  if ("speechSynthesis" in window) {
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.04;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
 }
 
 function renderCopilotEvent(ev, shouldSpeak = true) {
@@ -1117,8 +1148,19 @@ document.querySelectorAll("#copilot-chips button").forEach((btn) => {
 document.getElementById("btn-voice-out")?.addEventListener("click", (e) => {
   copilotVoiceEnabled = !copilotVoiceEnabled;
   e.currentTarget.classList.toggle("active", copilotVoiceEnabled);
-  e.currentTarget.textContent = copilotVoiceEnabled ? "Voice ON" : "Muted";
-  if (!copilotVoiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  e.currentTarget.textContent = copilotVoiceEnabled ? "Kokoro ON" : "Muted";
+  if (!copilotVoiceEnabled) stopSpeaking();
+});
+
+document.getElementById("copilot-voice-select")?.addEventListener("change", (e) => {
+  activeKokoroVoice = e.target.value;
+  sendRemotePatch({ voice: activeKokoroVoice });
+});
+
+document.getElementById("btn-test-voice")?.addEventListener("click", () => {
+  const sel = document.getElementById("copilot-voice-select");
+  const label = sel?.options[sel.selectedIndex]?.text || activeKokoroVoice;
+  speakAloud(`Radio check loud and clear. Apex on the pit wall using ${label.split("·")[0].trim()}. Ready to build.`);
 });
 
 document.getElementById("btn-mic")?.addEventListener("click", () => {

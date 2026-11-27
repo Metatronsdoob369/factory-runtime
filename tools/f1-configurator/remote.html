@@ -362,18 +362,31 @@
     </div>
   </header>
 
-  <!-- Apex Voice OTJ Co-Pilot (Mac Mic + BlackHole / iPhone Mic Ready) -->
+  <!-- Apex Voice OTJ Co-Pilot (Mac Mic + BlackHole / iPhone Mic · Kokoro Neural TTS) -->
   <section class="card">
     <div class="card-head">
-      <span>Apex · Voice OTJ Co-Pilot</span>
-      <span id="remote-mem-badge">MAC / PHONE MIC</span>
+      <span>Apex · Kokoro Neural Voice</span>
+      <span id="remote-mem-badge">24KHZ HD</span>
     </div>
     <button class="voice-hero-btn" id="btn-remote-mic">🎙 Tap to Talk to Apex</button>
+    <div class="voice-form">
+      <select id="remote-voice-select" style="flex:1;min-width:0;padding:9px 10px;border-radius:9px;border:1px solid var(--border);background:rgba(5,8,14,0.85);color:#eef4fc;font-size:12px;font-weight:700">
+        <option value="bm_george">George · British F1 Engineer</option>
+        <option value="bm_daniel">Daniel · British Tech Director</option>
+        <option value="am_fenrir">Fenrir · Deep US Lead</option>
+        <option value="am_michael">Michael · Warm US Studio</option>
+        <option value="am_onyx">Onyx · Broadcast Baritone</option>
+        <option value="af_heart">Heart · Studio Female</option>
+        <option value="af_bella">Bella · Crisp Modern Female</option>
+        <option value="bf_emma">Emma · British Analyst</option>
+      </select>
+      <button type="button" id="btn-remote-test-voice" style="background:rgba(62,232,242,0.18);border:1px solid rgba(62,232,242,0.45);color:#d7fbff">Test</button>
+    </div>
     <form class="voice-form" id="remote-copilot-form">
       <input type="text" id="remote-copilot-input" placeholder="Ask Apex or give a studio command…" autocomplete="off" />
       <button type="submit">Send</button>
     </form>
-    <div class="voice-reply" id="remote-voice-reply">Tap the mic on your Mac (routes out to speakers / BlackHole) or phone to build &amp; learn live.</div>
+    <div class="voice-reply" id="remote-voice-reply">Tap Test to audition Kokoro HD voices on your Mac / BlackHole or phone, then tap Talk to build live.</div>
     <div class="voice-tip" id="remote-voice-tip" style="display:none"></div>
     <div class="voice-pills" id="remote-voice-pills"></div>
   </section>
@@ -515,6 +528,7 @@
       turntable: false,
       showSockets: false,
       wireframe: false,
+      voice: "bm_george",
     };
 
     const SKIN_PBR = {
@@ -578,6 +592,8 @@
       document.getElementById("val-rough").textContent = Number(localState.rough).toFixed(2);
       document.getElementById("slider-explode").value = localState.explode;
       document.getElementById("val-explode").textContent = `${Math.round(localState.explode * 100)}%`;
+      const vsel = document.getElementById("remote-voice-select");
+      if (vsel && localState.voice) vsel.value = localState.voice;
     }
 
     function connect() {
@@ -607,15 +623,61 @@
       };
     }
 
-    function speakRemote(text) {
-      if (!text || !("speechSynthesis" in window)) return;
+    const remoteAudio = new Audio();
+    let remoteAudioUrl = null;
+
+    function unlockRemoteAudio() {
+      // Prime audio element inside a direct tap gesture so iOS/Mac Safari allows async TTS playback
       try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.rate = 1.06;
-        window.speechSynthesis.speak(u);
+        remoteAudio.muted = true;
+        const p = remoteAudio.play();
+        if (p && p.catch) p.catch(() => {});
+        remoteAudio.pause();
+        remoteAudio.muted = false;
       } catch {}
     }
+
+    async function speakRemote(text) {
+      if (!text) return;
+      try { remoteAudio.pause(); remoteAudio.currentTime = 0; } catch {}
+      if (remoteAudioUrl) { URL.revokeObjectURL(remoteAudioUrl); remoteAudioUrl = null; }
+      try {
+        const resp = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: localState.voice || "bm_george", speed: 1.03 }),
+        });
+        if (resp.ok) {
+          const blob = await resp.blob();
+          remoteAudioUrl = URL.createObjectURL(blob);
+          remoteAudio.src = remoteAudioUrl;
+          await remoteAudio.play();
+          return;
+        }
+      } catch (err) {
+        console.warn("Kokoro remote fallback:", err);
+      }
+      if ("speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.rate = 1.04;
+          window.speechSynthesis.speak(u);
+        } catch {}
+      }
+    }
+
+    document.getElementById("remote-voice-select").addEventListener("change", (e) => {
+      sendPatch({ voice: e.target.value });
+    });
+
+    document.getElementById("btn-remote-test-voice").addEventListener("click", () => {
+      vibrate(10);
+      unlockRemoteAudio();
+      const sel = document.getElementById("remote-voice-select");
+      const name = (sel.options[sel.selectedIndex]?.text || "George").split("·")[0].trim();
+      speakRemote(`Radio check loud and clear. Apex live on the pit wall with ${name}. Let's build.`);
+    });
 
     function renderRemoteCopilot(ev, speak = true) {
       const rep = document.getElementById("remote-voice-reply");
@@ -660,6 +722,7 @@
 
     document.getElementById("remote-copilot-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      unlockRemoteAudio();
       const inp = document.getElementById("remote-copilot-input");
       const v = inp.value;
       inp.value = "";
@@ -670,6 +733,7 @@
     let remoteListening = false;
     document.getElementById("btn-remote-mic").addEventListener("click", () => {
       vibrate(14);
+      unlockRemoteAudio();
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const btn = document.getElementById("btn-remote-mic");
       if (!SR) {
