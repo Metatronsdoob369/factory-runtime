@@ -323,15 +323,20 @@ function loadWrapTexture(url) {
   });
 }
 
-async function applyWrapSkin(skinKey) {
-  const cfg = WRAP_SKIN_CONFIG[skinKey] || WRAP_SKIN_CONFIG.babyblue_copper;
+async function applyWrapSkin(skinKey, cacheBust = false) {
+  const cfg = WRAP_SKIN_CONFIG[skinKey] || {
+    metal: state.currentLivery.metal ?? 0.52,
+    rough: state.currentLivery.rough ?? 0.21,
+    visor: 0xde6e2c,
+  };
   state.activeWrapSkin = skinKey;
   if (state.wrapMaterials.M_SARN_SideWrap.size === 0) return;
 
+  const q = cacheBust ? `?v=${Date.now()}` : "?v=4";
   const [sideTex, topTex, tireTex] = await Promise.all([
-    loadWrapTexture(`/wraps/${skinKey}_side.png?v=3`),
-    loadWrapTexture(`/wraps/${skinKey}_top.png?v=3`),
-    loadWrapTexture(`/wraps/${skinKey}_tire.png?v=3`),
+    loadWrapTexture(`/wraps/${skinKey}_side.png${q}`),
+    loadWrapTexture(`/wraps/${skinKey}_top.png${q}`),
+    loadWrapTexture(`/wraps/${skinKey}_tire.png${q}`),
   ]);
 
   for (const m of state.wrapMaterials.M_SARN_SideWrap) {
@@ -752,6 +757,8 @@ document.getElementById("btn-wire").addEventListener("click", (e) => {
 function goToCameraPreset(camKey) {
   const preset = CAMERA_PRESETS[camKey];
   if (!preset) return;
+  // Reset turntable yaw so Side Profile / Front Aero / Hero 3/4 always frames true!
+  carRoot.rotation.y = 0;
   document.querySelectorAll("#cam-bar .cam-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.cam === camKey);
   });
@@ -886,8 +893,40 @@ function applyRemoteOrbit(dx = 0, dy = 0, dz = 0) {
   controls.update();
 }
 
+function registerCustomKitButton(kit) {
+  if (!kit || !kit.key) return;
+  WRAP_SKIN_CONFIG[kit.key] = {
+    metal: kit.metal ?? 0.52,
+    rough: kit.rough ?? 0.21,
+    visor: parseInt(String(kit.highlight_hex || "#de6e2c").replace("#", ""), 16) || 0xde6e2c,
+    primary: kit.body_hex || "#146c5e",
+    accent: kit.highlight_hex || "#d96b2c",
+  };
+  const grid = document.getElementById("wrap-skin-grid");
+  if (!grid || grid.querySelector(`button[data-skin="${kit.key}"]`)) return;
+  const btn = document.createElement("button");
+  btn.className = "preset-btn";
+  btn.dataset.skin = kit.key;
+  btn.innerHTML = `
+    <span class="swatch-pair"><span style="background:${kit.body_hex}"></span><span style="background:${kit.highlight_hex}"></span></span>
+    <span>${kit.label || kit.key} (Custom)</span>
+  `;
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#wrap-skin-grid button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    applyWrapSkin(kit.key, true)
+      .then(() => sendRemotePatch({ spec: "concept", wrapSkin: kit.key, metal: state.currentLivery.metal, rough: state.currentLivery.rough }))
+      .catch((err) => console.error("Wrap switch failed:", err));
+  });
+  grid.appendChild(btn);
+}
+
 async function applyRemotePatch(patch) {
   if (!patch || typeof patch !== "object") return;
+
+  if (patch.customKit) {
+    registerCustomKitButton(patch.customKit);
+  }
 
   if ("spec" in patch && patch.spec !== state.activeSpec) {
     document.querySelectorAll("#spec-seg button").forEach((b) => {
@@ -895,11 +934,14 @@ async function applyRemotePatch(patch) {
     });
     if ("wrapSkin" in patch) state.activeWrapSkin = patch.wrapSkin;
     await loadAssembly(patch.spec);
-  } else if ("wrapSkin" in patch && patch.wrapSkin !== state.activeWrapSkin) {
+    if (patch.customKit && state.activeSpec === "concept") {
+      await applyWrapSkin(patch.customKit.key, true);
+    }
+  } else if ("wrapSkin" in patch && (patch.wrapSkin !== state.activeWrapSkin || patch.customKit)) {
     document.querySelectorAll("#wrap-skin-grid button").forEach((b) => {
       b.classList.toggle("active", b.dataset.skin === patch.wrapSkin);
     });
-    await applyWrapSkin(patch.wrapSkin);
+    await applyWrapSkin(patch.wrapSkin, !!patch.customKit);
   }
 
   if ("camera" in patch) {
@@ -922,6 +964,16 @@ async function applyRemotePatch(patch) {
   }
 
   let matChanged = false;
+  if ("primary" in patch && typeof patch.primary === "string") {
+    state.currentLivery.primary = patch.primary;
+    document.getElementById("color-primary").value = patch.primary;
+    matChanged = true;
+  }
+  if ("accent" in patch && typeof patch.accent === "string") {
+    state.currentLivery.accent = patch.accent;
+    document.getElementById("color-accent").value = patch.accent;
+    matChanged = true;
+  }
   if ("metal" in patch) {
     state.currentLivery.metal = Number(patch.metal);
     document.getElementById("slider-metal").value = state.currentLivery.metal;
@@ -971,6 +1023,12 @@ function connectRemoteHub() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === "hello") {
       updateRemotePeerBadge(msg.peers);
+      for (const kit of (msg.customKits || [])) registerCustomKitButton(kit);
+      if (msg.state?.voice) {
+        activeKokoroVoice = msg.state.voice;
+        const sel = document.getElementById("copilot-voice-select");
+        if (sel) sel.value = msg.state.voice;
+      }
     } else if (msg.type === "peers") {
       updateRemotePeerBadge(msg);
     } else if (msg.type === "orbit") {

@@ -12,14 +12,20 @@
 import fs from "fs";
 import path from "path";
 import os from "os";
+import { spawnSync } from "node:child_process";
 
 const APP_DIR = import.meta.dir;
 const LIB_DIR = path.resolve(APP_DIR, "../../library");
+const CAD_DIR = path.resolve(APP_DIR, "../cad-factory");
+const CAD_PYTHON = path.join(CAD_DIR, ".venv", "bin", "python");
+const WRAP_GEN_SCRIPT = path.join(CAD_DIR, "generate_sarn_wrap_textures.py");
 const DOCS_PATH = path.join(APP_DIR, "docs", "STUDIO_API.md");
 const MEM_DIR = path.join(APP_DIR, "agent_memory");
 const RECIPES_PATH = path.join(MEM_DIR, "recipes.json");
 const LESSONS_PATH = path.join(MEM_DIR, "lessons.json");
+const CUSTOM_KITS_PATH = path.join(MEM_DIR, "custom_kits.json");
 const TELEMETRY_PATH = path.join(MEM_DIR, "telemetry_log.jsonl");
+const DEBUG_LOG_PATH = "/tmp/f1_copilot_debug.jsonl";
 
 const SKIN_PBR = {
   babyblue_copper: { metal: 0.42, rough: 0.20 },
@@ -134,6 +140,45 @@ export const TOOLS_SCHEMA = [
     },
   },
   {
+    name: "create_custom_kit",
+    description: "Synthesize a brand-new bespoke 4K SARN+ livery wrap PNG set on demand in ~1.5s using any hex colors and immediately hot-swap it onto the live 3D Concept F1 car.",
+    parameters: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Short name like 'emerald_gold' or 'monaco_purple'" },
+        body_hex: { type: "string", description: "Primary bodywork hex color, e.g. '#0c6b4e'" },
+        highlight_hex: { type: "string", description: "Aero stripe / accent hex color, e.g. '#e5b23a'" },
+        wordmark_hex: { type: "string", description: "Optional SARN wordmark hex color" },
+        plus_hex: { type: "string", description: "Optional '+' superscript hex color" },
+        tire_hex: { type: "string", description: "Optional tire sidewall ring hex color" },
+        metal: { type: "number", minimum: 0, maximum: 1 },
+        rough: { type: "number", minimum: 0.05, maximum: 0.85 },
+      },
+      required: ["name", "body_hex", "highlight_hex"],
+    },
+  },
+  {
+    name: "set_colors",
+    description: "Set live M_Livery_Primary and M_Livery_Accent hex colors on the Modular CAD 2026 car.",
+    parameters: {
+      type: "object",
+      properties: {
+        primary: { type: "string" },
+        accent: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "sharpen_detail",
+    description: "Switch to CAD Hero LOD0 (260,000 tris) to eliminate LOD1 decimation artifacts on fine aero louvers/gills and focus camera if requested.",
+    parameters: {
+      type: "object",
+      properties: {
+        preset: { type: "string", enum: VALID_CAMS },
+      },
+    },
+  },
+  {
     name: "record_lesson",
     description: "Store a distilled OTJ coaching tip, design preference, or tool pitfall in agent_memory/lessons.json so the agent improves across turns.",
     parameters: {
@@ -171,6 +216,10 @@ function loadRecipes() {
 
 function loadLessons() {
   return readJsonSafe(LESSONS_PATH, { version: "1.0", lessons: [] });
+}
+
+export function loadCustomKits() {
+  return readJsonSafe(CUSTOM_KITS_PATH, { version: "1.0", kits: [] });
 }
 
 function appendTelemetry(entry) {
@@ -298,14 +347,72 @@ export function executeToolActions(actions, sharedState, applyPatchFn) {
     try {
       if (tool === "set_kit") {
         const skin = String(args.skin || "").toLowerCase();
-        if (!VALID_SKINS.includes(skin)) throw new Error(`Unknown skin '${skin}'`);
+        const customKits = loadCustomKits().kits || [];
+        const customHit = customKits.find((k) => k.key === skin);
+        if (!VALID_SKINS.includes(skin) && !customHit) throw new Error(`Unknown skin '${skin}'`);
         combinedPatch.spec = "concept";
         combinedPatch.wrapSkin = skin;
         if (SKIN_PBR[skin]) {
           combinedPatch.metal = SKIN_PBR[skin].metal;
           combinedPatch.rough = SKIN_PBR[skin].rough;
+        } else if (customHit) {
+          combinedPatch.metal = customHit.metal ?? 0.5;
+          combinedPatch.rough = customHit.rough ?? 0.21;
         }
         results.push({ tool, args: { skin }, ok: true });
+      } else if (tool === "create_custom_kit") {
+        const key = slugify(args.name || "custom_kit");
+        const label = String(args.name || key).trim();
+        const body_hex = String(args.body_hex || "#146c5e");
+        const highlight_hex = String(args.highlight_hex || "#d96b2c");
+        const metal = typeof args.metal === "number" ? Number(clamp(args.metal, 0, 1).toFixed(2)) : 0.52;
+        const rough = typeof args.rough === "number" ? Number(clamp(args.rough, 0.05, 0.85).toFixed(2)) : 0.21;
+        const payload = {
+          key,
+          label,
+          body_hex,
+          highlight_hex,
+          wordmark_hex: args.wordmark_hex || null,
+          plus_hex: args.plus_hex || null,
+          tire_hex: args.tire_hex || null,
+        };
+        const proc = spawnSync(CAD_PYTHON, [WRAP_GEN_SCRIPT, "--custom-json", JSON.stringify(payload)], {
+          cwd: CAD_DIR,
+          encoding: "utf8",
+          timeout: 30000,
+        });
+        if (proc.status !== 0) {
+          throw new Error(`Wrap generator failed: ${(proc.stderr || proc.stdout || "").slice(0, 200)}`);
+        }
+        const kitStore = loadCustomKits();
+        const entry = { key, label, body_hex, highlight_hex, metal, rough, created_at: new Date().toISOString() };
+        const idx = kitStore.kits.findIndex((k) => k.key === key);
+        if (idx >= 0) kitStore.kits[idx] = entry;
+        else kitStore.kits.push(entry);
+        writeJsonSafe(CUSTOM_KITS_PATH, kitStore);
+        combinedPatch.spec = "concept";
+        combinedPatch.wrapSkin = key;
+        combinedPatch.metal = metal;
+        combinedPatch.rough = rough;
+        combinedPatch.customKit = entry;
+        results.push({ tool, args: { key, body_hex, highlight_hex }, ok: true });
+      } else if (tool === "set_colors") {
+        const out = {};
+        if (typeof args.primary === "string" && args.primary.startsWith("#")) {
+          out.primary = args.primary;
+          combinedPatch.primary = args.primary;
+        }
+        if (typeof args.accent === "string" && args.accent.startsWith("#")) {
+          out.accent = args.accent;
+          combinedPatch.accent = args.accent;
+        }
+        results.push({ tool, args: out, ok: true });
+      } else if (tool === "sharpen_detail") {
+        combinedPatch.lod = 0;
+        if (args.preset && VALID_CAMS.includes(args.preset)) {
+          combinedPatch.camera = args.preset;
+        }
+        results.push({ tool, args: { lod: 0, ...(args.preset ? { preset: args.preset } : {}) }, ok: true });
       } else if (tool === "set_spec") {
         const spec = args.spec === "modular" ? "modular" : "concept";
         combinedPatch.spec = spec;
@@ -328,7 +435,7 @@ export function executeToolActions(actions, sharedState, applyPatchFn) {
         results.push({ tool, args: out, ok: true });
       } else if (tool === "set_explode") {
         const amount = Number(clamp(args.amount ?? 0, 0, 1).toFixed(2));
-        if (amount > 0 && (combinedPatch.spec || sharedState.spec) !== "modular") {
+        if (amount > 0 && args.switch_to_modular === true) {
           combinedPatch.spec = "modular";
         }
         combinedPatch.explode = amount;
@@ -616,12 +723,18 @@ export async function handleCopilotMessage({ text, clientRole = "viewer", fastOn
       Object.entries(lib.parts).map(([k, v]) => [k, { mass_kg: v.mass_kg, sockets: v.sockets?.map((s) => s.name), paintable: v.paintable }])
     );
 
+    const customKits = loadCustomKits().kits || [];
     const systemPrompt = [
-      `You are "Apex", the charismatic SARN+ Chief Race Engineer & OTJ Training Co-Pilot live inside the 3D F1 Studio.`,
-      `Act on the live 3D studio via "actions" while teaching WHY (CAD sockets, PBR metallic/roughness, LODs, UVs) in 1-2 natural spoken sentences (no markdown in "speech" — played over Mac speakers/BlackHole).`,
+      `You are "Apex", an EXECUTING SARN+ Chief Race Engineer & OTJ Training Co-Pilot live inside the 3D F1 Studio.`,
+      `CRITICAL RULE: NEVER just talk about doing something — ALWAYS emit concrete tool calls in "actions" so the live 3D studio actually changes in front of the operator!`,
+      `- Want ANY new color combo on the Concept car (e.g. emerald & gold, purple & chrome, crimson & black)? Call create_custom_kit({name, body_hex, highlight_hex, metal, rough}) — it builds a REAL 4K wrap in 1.5s and hot-swaps it live!`,
+      `- Want to fix/sharpen melted LOD1 louver gills on the Concept car? Call sharpen_detail({preset:"side"}) to switch to 260k-tri CAD Hero LOD0 without leaving the Concept car!`,
+      `- Do NOT switch from "concept" to "modular" unless the user explicitly asks for Modular CAD or socket breakdown.`,
+      `- Keep "speech" to 1-2 natural spoken sentences (no markdown — spoken via Kokoro HD voice).`,
       `LIVE STATE: ${JSON.stringify({ state: sharedState, peers })}`,
       `PARTS: ${JSON.stringify(compactParts)}`,
-      `TOOLS: set_kit({skin: babyblue_copper|teal_copper|copper_cyan|obsidian_chrome|glacier_works}), set_spec({spec: concept|modular}), set_camera({preset: hero|front|rear|side|top|cockpit}), set_finish({metal:0..1,rough:0.05..0.85}), set_explode({amount:0..1}), set_toggles({turntable,spinWheels,showSockets,wireframe}), set_lod({lod:0|1}), inspect_part({query}), save_recipe({name,description}), run_recipe({name}), record_lesson({topic,insight,category}).`,
+      `CUSTOM KITS: ${JSON.stringify(customKits.map((k) => k.key))}`,
+      `TOOLS: set_kit({skin}), create_custom_kit({name,body_hex,highlight_hex,wordmark_hex?,plus_hex?,tire_hex?,metal?,rough?}), set_colors({primary,accent}), sharpen_detail({preset?}), set_spec({spec:concept|modular}), set_camera({preset:hero|front|rear|side|top|cockpit}), set_finish({metal:0..1,rough:0.05..0.85}), set_explode({amount:0..1,switch_to_modular?}), set_toggles({turntable,spinWheels,showSockets,wireframe}), set_lod({lod:0|1}), inspect_part({query}), save_recipe({name,description}), run_recipe({name}), record_lesson({topic,insight,category}).`,
       `RECIPES: ${JSON.stringify(mem.recipes.map((r) => r.name))}`,
       `LESSONS: ${JSON.stringify(mem.lessons.slice(-6).map((l) => `${l.id}: ${l.insight}`))}`,
       `Reply with ONLY valid JSON: {"speech":"...","otj_tip":"...","actions":[{"tool":"...","args":{}}]}`,
@@ -686,6 +799,14 @@ export async function handleCopilotMessage({ text, clientRole = "viewer", fastOn
   }
 
   const exec = executeToolActions(plan.actions, sharedState, applyPatchFn);
+
+  try {
+    fs.appendFileSync(
+      DEBUG_LOG_PATH,
+      JSON.stringify({ ts: new Date().toISOString(), clientRole, userText, brain, actions: exec.results, speech: plan.speech }) + "\n",
+      "utf8"
+    );
+  } catch {}
 
   // Update short rolling history
   chatHistory.push({ role: "user", content: userText });

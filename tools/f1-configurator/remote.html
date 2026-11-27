@@ -596,6 +596,28 @@
       if (vsel && localState.voice) vsel.value = localState.voice;
     }
 
+    function addCustomKitToRemote(kit) {
+      if (!kit || !kit.key) return;
+      SKIN_PBR[kit.key] = { metal: kit.metal ?? 0.52, rough: kit.rough ?? 0.21 };
+      const list = document.getElementById("skin-list");
+      if (!list || list.querySelector(`button[data-skin="${kit.key}"]`)) return;
+      const btn = document.createElement("button");
+      btn.className = "skin-btn";
+      btn.dataset.skin = kit.key;
+      btn.innerHTML = `
+        <span class="skin-left">
+          <span class="swatch"><span style="background:${kit.body_hex}"></span><span style="background:${kit.highlight_hex}"></span></span>
+          <span>${kit.label || kit.key}</span>
+        </span>
+        <span class="skin-tag">CUSTOM</span>
+      `;
+      btn.addEventListener("click", () => {
+        vibrate(14);
+        sendPatch({ spec: "concept", wrapSkin: kit.key, ...(SKIN_PBR[kit.key] || {}) });
+      });
+      list.appendChild(btn);
+    }
+
     function connect() {
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       ws = new WebSocket(wsUrl);
@@ -609,12 +631,14 @@
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         if (msg.type === "hello") {
+          for (const kit of (msg.customKits || [])) addCustomKitToRemote(kit);
           Object.assign(localState, msg.state || {});
           renderUI();
           setConnected(true, msg.peers);
         } else if (msg.type === "peers") {
           setConnected(true, msg);
         } else if (msg.type === "patch" && msg.patch) {
+          if (msg.patch.customKit) addCustomKitToRemote(msg.patch.customKit);
           Object.assign(localState, msg.patch);
           renderUI();
         } else if (msg.type === "copilot_event") {

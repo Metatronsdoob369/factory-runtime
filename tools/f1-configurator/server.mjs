@@ -16,6 +16,7 @@ import {
   getMemorySnapshot,
   getToolsManifest,
   handleCopilotMessage,
+  loadCustomKits,
 } from "./copilot.mjs";
 
 const PORT = Number(process.env.PORT || 8796);
@@ -189,7 +190,7 @@ const sharedState = {
   turntable: false,
   showSockets: false,
   wireframe: false,
-  voice: "bm_george",
+  voice: "am_onyx",
 };
 
 const clients = new Set();
@@ -359,6 +360,7 @@ const server = Bun.serve({
         type: "hello",
         role: ws.data?.role || "viewer",
         state: sharedState,
+        customKits: loadCustomKits().kits || [],
         peers: getPeerCounts(),
       }));
       broadcastPeers();

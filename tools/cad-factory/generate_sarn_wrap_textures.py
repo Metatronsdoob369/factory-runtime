@@ -9,7 +9,9 @@ tools/cad-factory/brand_assets/ with clean alpha cutouts and synthesizes 3 selec
   3. glacier_works   (Satin Pearl White + Liquid Copper + Electric Cyan + Obsidian SARN+)
 """
 
+import json
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -415,11 +417,55 @@ def build_skin(skin_key: str, carbon_tile: Image.Image):
         tire.save(os.path.join(OUT_DIR, "tire_sidewall.png"))
 
 
+def hex_to_rgb(hx: str, fallback=(120, 180, 220)):
+    s = str(hx or "").strip().lstrip("#")
+    if len(s) == 6:
+        try:
+            return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
+        except ValueError:
+            pass
+    return fallback
+
+
+def scale_rgb(rgb, factor: float):
+    return tuple(int(max(0, min(255, round(c * factor)))) for c in rgb)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     c_alb, c_nrm = make_twill_carbon_tile(512, 16)
     c_alb.save(os.path.join(OUT_DIR, "carbon_weave_albedo.png"))
     c_nrm.save(os.path.join(OUT_DIR, "carbon_weave_normal.png"))
+
+    if len(sys.argv) >= 3 and sys.argv[1] == "--custom-json":
+        spec = json.loads(sys.argv[2])
+        key = str(spec["key"])
+        body = hex_to_rgb(spec.get("body_hex"), (24, 118, 92))
+        hi = hex_to_rgb(spec.get("highlight_hex"), (224, 112, 44))
+        lum = 0.299 * body[0] + 0.587 * body[1] + 0.114 * body[2]
+        wm_default = (16, 22, 34) if lum > 155 else (252, 254, 255)
+        wm = hex_to_rgb(spec.get("wordmark_hex"), wm_default) if spec.get("wordmark_hex") else wm_default
+        plus = hex_to_rgb(spec.get("plus_hex"), hi) if spec.get("plus_hex") else hi
+        tire = hex_to_rgb(spec.get("tire_hex"), hi) if spec.get("tire_hex") else hi
+        SKINS[key] = {
+            "label": spec.get("label", key),
+            "body_top": scale_rgb(body, 1.24),
+            "body_mid": body,
+            "body_bot": scale_rgb(body, 0.62),
+            "ribbon_primary": (*hi, 255),
+            "ribbon_secondary": (255, 255, 255, 220),
+            "wordmark_tint": wm,
+            "plus_tint": plus,
+            "rear_wm_tint": (252, 254, 255) if lum <= 155 else wm,
+            "tagline_tint": wm if lum > 155 else scale_rgb(hi, 1.15),
+            "crest_kind": "chrome" if lum <= 155 else "copper",
+            "crest_tint": scale_rgb(hi, 1.12),
+            "tire_ring": tire,
+            "tire_tick": scale_rgb(body, 1.25) if lum <= 155 else hi,
+        }
+        build_skin(key, c_alb)
+        print(f"[sarn-brand-wrap] Built CUSTOM 4K skin '{key}' -> {WEB_WRAPS_DIR}")
+        return
 
     for key in SKINS:
         build_skin(key, c_alb)

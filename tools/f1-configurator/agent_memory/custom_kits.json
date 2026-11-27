@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "kits": [
+    {
+      "key": "emerald_liquid_gold",
+      "label": "emerald_liquid_gold",
+      "body_hex": "#046A38",
+      "highlight_hex": "#D4AF37",
+      "metal": 0.68,
+      "rough": 0.22,
+      "created_at": "2026-11-27T03:27:23.032Z"
+    }
+  ]
+}
